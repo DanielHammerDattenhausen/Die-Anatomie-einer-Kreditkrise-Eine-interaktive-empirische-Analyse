@@ -1,0 +1,2577 @@
+---
+output:
+  word_document: default
+  html_document: default
+---
+
+#< ignore
+```{r "setup"}
+library(RTutor)
+# Adapt working directory
+setwd("C:/Users/Besitzer/OneDrive/Dokumente/Uni Ulm/MA/Masterarbeit Daniel Hammer Problemset")
+ps.name = "Daniel_Hammer"; sol.file = paste0(ps.name,"_sol.Rmd")
+# character vector of all packages you load in the problem set
+libs = c("ggplot2","dplyr","tidyverse","fixest","modelsummary","tibble","sf","gt") 
+create.ps(sol.file=sol.file, ps.name=ps.name,libs=libs, rps.has.sol=TRUE, addons="quiz")
+# Show the problem set in the webbrowser
+show.ps(ps.name,sample.solution=FALSE,auto.save.code = TRUE)
+```
+#>
+
+# Die Anatomie einer Kreditkrise – Eine interaktive empirische Analyse
+
+Autor: Daniel Hammer
+
+## Exercise Übersicht
+
+Herzlich willkommen zum Problemset „Die Anatomie einer Kreditkrise – Eine interaktive empirische Analyse“. Die Analyse basiert auf dem 2015 von Raghuram Rajan und Rodney Ramcharan veröffentlichten Artikel <a href="https://www.aeaweb.org/articles?id=10.1257/aer.20120525" target="_blank">„The Anatomy of a Credit Crisis: The Boom and Bust in Farm Land Prices in the United States in the 1920s“</a>. Rajan und Ramcharan gehen der Frage nach, welche Rolle der Zugang zu Krediten dafür spielt, wie stark die Preise von Vermögenswerten in einem Boom steigen und im anschließenden Einbruch fallen. Die Kreditverfügbarkeit messen die Autoren über die Zahl der lokalen Banken, als Vermögenswert betrachten sie landwirtschaftliche Flächen. Die Autoren untersuchen den Boom der Flächen- und Agrargüterpreise in den USA bis 1920 sowie den anschließenden Einbruch in den 1920er-Jahren. Dabei prüfen sie, ob ein leichterer Zugang zu Krediten die Flächenpreise direkt erhöht und ob er den Einfluss steigender Agrargüterpreise auf die Flächenpreise zusätzlich verstärkt. Neben den Auswirkungen während des Booms analysieren sie auch die langfristigen Folgen für die Flächenpreise. Das vorliegende Problemset repliziert ihre Kernergebnisse und stellt eine Masterarbeit im Bereich der Wirtschaftswissenschaften an der Universität Ulm dar.
+
+Im klassischen Bewertungsmodell entspricht der Preis eines Vermögenswerts dem Barwert seiner erwarteten künftigen Erträge. Können Käufer jedoch nur begrenzt Kredite aufnehmen, bestimmt neben diesem Fundamentalwert auch der Umfang, in dem sie den Erwerb fremdfinanzieren können, den Preis mit. Strengere Beleihungsgrenzen oder höhere Zinsen können den Finanzierungsspielraum kreditfinanzierter Käufer verengen und so den Preis des Vermögenswerts drücken. (vgl. Barsky & Bogusz, 2014)
+
+Ling et al. (2016) zeigen für den gewerblichen Immobilienmarkt, dass auf eine eingeschränkte Kreditverfügbarkeit sinkende Preise folgen. Kreditbeschränkungen beeinflussen die Preise nach ihren Ergebnissen vor allem in Märkten mit hohem Fremdkapitalanteil und geringer Liquidität. Als Mechanismus beschreiben sie, dass knappere Kredite hoch verschuldete Investoren zu Verkäufen zwingen können. Für wenig liquide Teilmärkte finden sie außerdem Hinweise auf eine Wirkung in umgekehrter Richtung, bei der Preisänderungen spätere Veränderungen des Kreditangebots vorhersagen. Ein anfänglicher Preisrückgang kann sich so selbst verstärken.
+
+Rajan & Ramcharan (2015) übertragen die Argumentation von Stein (1995), die sich auf den Markt für Wohnimmobilien bezieht, auf landwirtschaftliche Flächen. Sie argumentieren, dass die Kreditverfügbarkeit beeinflusst, wie hoch die Nachfrage nach Flächen ausfällt und welcher Preis sich dafür bildet, da der Kauf von Flächen eine große Investition darstellt, die Käufer in der Regel nicht allein aus Eigenmitteln finanzieren können.
+
+Ob dieser Zusammenhang auch für landwirtschaftliche Flächen in den USA um 1920 gilt und welche langfristigen Folgen sich daraus ergaben, untersuchen wir im Rahmen dieses Problemsets Schritt für Schritt.
+
+**Inhalt**
+
+1. Flächenpreise und der Agrargüterpreisindex
+2. Zinsen, Banken und Flächenpreise
+3. Banken und Flächenpreise
+    - 3.1 Basisregression
+    - 3.2 Standardfehler
+    - 3.3 Fixeffekte und Kontrollvariablen
+    - 3.4 Instrumentalvariablenschätzung
+4. Regulierung als natürliches Experiment
+    - 4.1 Bundesstaatsgrenzen und geografische Distanzen als Hemmnis für Kreditverfügbarkeit
+    - 4.2 Die Grenzen der Federal-Reserve-Bezirke
+5. Kreditverfügbarkeit im Boom: Flächenpreise, Investitionen und Verschuldung
+6. Langfristige Folgen
+7. Zusammenfassung
+8. Literaturverzeichnis
+
+### Überblick
+
+Wir beginnen mit einer deskriptiven Übersicht über die Entwicklung der Flächen- und Agrargüterpreise um den Ersten Weltkrieg. Anschließend betrachten wir, wie die lokalen Zinsniveaus mit der Zahl der Banken zusammenhängen. Dieser Zusammenhang liefert einen ersten Hinweis darauf, dass die Bankenzahl für die Kreditverfügbarkeit in einem County stehen könnte. Zudem vergleichen wir, wie sich Zinsen und Flächenpreise innerhalb der USA unterscheiden. Danach prüfen wir die These der Autoren, dass ein leichterer Zugang zu Krediten die Flächenpreise erhöht. Im ersten Teil zeigen wir mithilfe der linearen Regression, dass die Zahl der Banken mit den Flächenpreisen zusammenhängt. Im zweiten Teil nutzen wir Hemmnisse bei der Kreditvergabe, um zu prüfen, ob die Zahl der Banken tatsächlich für die Kreditverfügbarkeit steht. Darauf aufbauend untersuchen wir, ob und wie die Kreditverfügbarkeit im Jahr 1920 mit dem Anstieg der Flächenpreise, der Investitionen und der Verschuldung von 1910 bis 1920 sowie mit der Entwicklung der Flächenpreise in den Jahrzehnten nach 1920 zusammenhing. Zum Schluss fassen wir die Ergebnisse zusammen und diskutieren, inwieweit sich die Untersuchung auf heutige Kreditmärkte übertragen lässt.
+
+Innerhalb des Problemsets referenzieren wir den Artikel von Rajan & Ramcharan (2015), auch als den „Hauptartikel“, „die Autoren“ oder schlicht als „Rajan & Ramcharan“, um dem Leser einen besseren Lesefluss zu ermöglichen. Weiter übersetzen wir die Bezeichnung *Proxy* mit Stellvertreter bzw. stellvertretend. Die sogenannten *Fixed Effects* werden innerhalb der Arbeit als **Fixeffekte** bezeichnet. Für die in den USA genutzten Verwaltungseinheiten der *Countys* wird hingegen gänzlich auf eine Übersetzung verzichtet, da der im Deutschen am ehesten vergleichbare Begriff Landkreis eine unpassende Gleichsetzung suggerieren würde. Landwirtschaftliche Flächen bezeichnen wir im Folgenden vereinfacht als „Flächen“, ihre Preise entsprechend als „Flächenpreise“. Das Problemset ist in deutscher Sprache verfasst. Die Variablen der verwendeten Datensätze tragen hingegen englische Namen, die im Code unverändert verwendet werden. Jede Variable wird bei ihrer erstmaligen Verwendung inhaltlich erläutert. In Abbildungen und Tabellen werden die Variablen zudem mit einer deutschen Bezeichnung angegeben. Sämtliche im Problemset verwendeten Datensätze beruhen auf den Replikationsdaten von Rajan & Ramcharan (2019). Zu didaktischen Zwecken habe ich diese teilweise umbenannt und aufbereitet.
+
+### Arbeiten mit R im Problemset 
+
+Das Problemset ist in der Programmiersprache R umgesetzt. Jeder Code-Chunk wird technisch und inhaltlich erläutert. Wie ausführlich diese Erläuterung ausfällt, richtet sich danach, wie wichtig der jeweilige Codeabschnitt für die Analyse ist. Zentrale Schritte erklären wir im Detail, unterstützende Schritte wie das Laden oder Aufbereiten von Daten und das Erstellen von Grafiken eher knapp. Eine verständliche und umfassende Einführung in R bietet darüber hinaus <a href="https://cran.r-project.org/doc/manuals/r-release/R-intro.pdf" target="_blank">„An Introduction to R“</a> von Venables et al. (2026).
+
+Der R-Code für das vorliegende Problemset wurde auf der folgenden Webseite veröffentlicht:
+
++ **GitHub**: <https://github.com/DanielHammerDattenhausen/Die-Anatomie-einer-Kreditkrise-Eine-interaktive-empirische-Analyse>
+
+Im Problemset selbst stoßen Sie in jeder Aufgabe auf sogenannte Code-Chunks, die Ihnen mehrere Optionen des Vorgehens bieten. Zuerst können Sie durch das Anklicken des Buttons `edit` einen gegebenen Code-Chunk bearbeitbar machen. Sie können den Code nun beliebig modifizieren und einen individuellen Lösungsvorschlag erarbeiten. Den Code können Sie mit `run chunk` ausführen. Um Ihre Eingaben zu überprüfen, drücken Sie `check`. Sollte die Überprüfung einen Fehler melden, können Sie sich über `hint` einen Hinweis zur Lösung geben lassen oder über `original code` den Code-Chunk auf seinen Ausgangscode zurücksetzen. Alternativ können Sie sich den Lösungscode direkt über `solution` ausgeben lassen. Über `data` können Sie sich zudem die Datensätze anzeigen lassen, mit denen der jeweilige Code-Chunk arbeitet. Prinzipiell lassen sich alle Kapitel technisch unabhängig voneinander bearbeiten. Für das inhaltliche Verständnis in Bezug auf die Forschungsfrage ist es jedoch ratsam, das Problemset Kapitel für Kapitel durchzuarbeiten. Innerhalb eines Kapitels lösen Sie die Aufgaben hingegen in der vorgegebenen Reihenfolge, da spätere Code-Chunks auf den Ergebnissen vorheriger Aufgaben aufbauen. Um zu einem beliebigen Kapitel zu gelangen, können Sie die Registerkarten nutzen oder am Ende eines jeden Kapitels mit dem Button `Go to next exercise` zum nächsten Kapitel wechseln.
+
+Ist der Code eines Chunks vollständig vorgegeben, genügt ein Klick auf `check`, um ihn auszuführen. Enthält ein Chunk Lücken, ersetzen Sie die Platzhalter `___` durch den passenden Code und überprüfen Ihre Lösung anschließend ebenfalls mit `check`. Neben den Code-Chunks enthält das Problemset kurze Quizfragen, in denen Sie aus mehreren Antwortmöglichkeiten die richtige auswählen und so Ihr Verständnis der Ergebnisse prüfen. Infoboxen liefern Ihnen Hintergrundwissen zu R-Funktionen, ökonometrischen Methoden und dem historischen Kontext. Sie öffnen sich per Klick auf ihre Überschrift. Für ausgewählte Lernschritte erhalten Sie außerdem Awards, die Ihren Fortschritt im Problemset festhalten.
+
+Bei der Erstellung des Problemsets kam unterstützend KI zum Einsatz.
+
+## Exercise 1 -- Flächenpreise und der Agrargüterpreisindex
+
+Wir haben bereits gehört, dass sowohl die Flächen- als auch die Agrargüterpreise bis 1920 stark gestiegen und anschließend abgestürzt sind. Im Laufe dieses Kapitels haben wir die Möglichkeit, diesen Sachverhalt im zeitlichen Verlauf genauer zu begutachten. Wir analysieren, wie sich die beiden Kennzahlen zusammen entwickeln und ob sich zu Beginn erkennbare Zusammenhänge als dauerhaft bestehend herausstellen. Gemachte Beobachtungen werden wir benennen und deren Nutzung für spätere Analysen darlegen.
+
+Als Erstes wollen wir die zeitliche Entwicklung der Agrargüter- und Flächenpreise deskriptiv darstellen. Dazu lesen wir zunächst die Daten aus `prices_timeseries.rds` ein.
+
+#< info "Daten-Laden"
+
+Um Datensätze in dieses Problemset zu laden, können Sie die Funktion `read_rds()` nutzen.
+
+Der hier beispielhaft aufgeführte Code lädt den Datensatz `zu_ladender_Datensatz.rds` und speichert diesen in der Variable `datensatz` ab. Wollen Sie später mit diesem arbeiten, referenzieren Sie stets den Variablennamen `datensatz`.
+
+Um die Funktion verfügbar zu machen, müssen Sie zuvor das Paket `tidyverse` laden.
+
+```{r eval=FALSE}
+
+# Paket laden
+library(tidyverse)
+
+datensatz <- read_rds("zu_ladender_Datensatz.rds")
+```
+
+Weitere Informationen finden Sie unter https://readr.tidyverse.org/reference/read_rds.html.
+
+#>
+
+**Aufgabe:** Laden Sie den Datensatz `prices_timeseries.rds` mittels der Funktion `read_rds()` in die Variable `data_prices_timeseries`. Füllen Sie den entsprechenden Platzhalter mit der Funktion aus.
+```{r}
+#< fill_in
+
+data_prices_timeseries <- ___(
+  "prices_timeseries.rds"
+)
+#>
+
+data_prices_timeseries <- read_rds(
+  "prices_timeseries.rds"
+)
+```
+
+#< award "Daten laden"
+Glückwunsch! Sie sind nun selbstständig in der Lage, Daten in die R-Umgebung zu laden.
+#>
+
+Zu Beginn jeder quantitativen Analyse ist es ratsam, den Datensatz einmal auszugeben, um einen ersten Eindruck von seinem Inhalt und seiner Struktur zu erhalten.
+
+**Aufgabe:** Lassen Sie sich die ersten Zeilen des Datensatzes `data_prices_timeseries` mit der `head()`-Funktion ausgeben.
+```{r}
+
+#< fill_in
+___(___)
+#>
+
+head(data_prices_timeseries)
+
+```
+
+Der Datensatz beschreibt für die Jahre 1910 bis 1930 die Entwicklung der durchschnittlichen Flächen- und Agrargüterpreise in den USA. Die Variable `price_per_acre_chg` gibt die prozentuale Veränderung des durchschnittlichen Preises eines Acres Fläche gegenüber dem Vorjahr an. Flächenmäßig entspricht ein Acre knapp 60 % eines Fußballfelds oder rund 0,4 Hektar. `year` gibt an, auf welches Jahr sich diese Werte beziehen. `commodity_index_chg` wiederum gibt die prozentuale Veränderung des Agrargüterpreisindexes gegenüber dem Vorjahr an, gemittelt über alle Countys als Bundesdurchschnitt für die USA.
+
+Die Autoren erstellen diesen Index für jedes County individuell aus sieben Produkten wie Weizen oder Baumwolle. Dieser bildet ab, wie sich die Weltmarktpreise der landwirtschaftlichen Produkte entwickeln, die in dem jeweiligen County angebaut werden. Die Preisveränderungen gewichten sie danach, welchen Anteil seiner Flächen ein County im Jahr 1910 für ein bestimmtes Produkt nutzte. Steigt der Index, erwarten sie höhere Erträge der Flächen und folglich höhere Flächenpreise. (vgl. Rajan & Ramcharan, 2015)
+
+Ursprünglich lag der Flächenpreis nur als absoluter Wert in Dollar vor, der Agrargüterpreisindex `commodity_index_chg` dagegen bereits als prozentuale Veränderung gegenüber dem Vorjahr. Wooldridge (2013, S. 713) zeigt, dass sich die Differenz zwischen zwei logarithmischen Werten einer Variable $x$, $\Delta \log(x)$, multipliziert mit 100, bei kleinen Veränderungen näherungsweise als prozentuale Veränderung interpretieren lässt:
+
+$$
+100 \cdot \Delta \log(x) \approx \%\Delta x
+$$
+
+Auf unseren Sachverhalt übertragen liefert diese Approximation die prozentuale jährliche Veränderung der Flächenpreise pro Acre gegenüber dem Vorjahr, wie sie die Variable `price_per_acre_chg` enthält. Damit liegen beide Größen näherungsweise in derselben Einheit vor.
+
+Für das Jahr 1910 enthält der Datensatz keinen Wert für `commodity_index_chg`, weshalb die Linie des Agrargüterpreisindexes in Abbildung 1 erst 1911 beginnt. Alle übrigen Werte liegen vollständig vor.
+
+Um einen Überblick über die zeitliche Entwicklung für die relevanten Faktoren zu erhalten, bietet sich zu Beginn eine deskriptive grafische Darstellung an.
+
+#< info "ggplot2-Paket"
+
+`ggplot2` ist ein R-Paket zur Datenvisualisierung und Erstellung von Grafiken. Es ermöglicht, Abbildungen nach den individuellen Bedürfnissen anzupassen. Dabei geben Sie stets den benötigten Datensatz sowie die relevanten Variablen an. Weitere Elemente können mit `+` hinzugefügt werden.  
+
+```{r eval = FALSE}
+
+library("ggplot2")
+
+Grafik <- ggplot(datensatz, aes(x = Variable_x_Achse, y = Variable_y_Achse)) +
+  geom_line(aes(color = "Legendenbeschriftung"), linewidth = Linienstärke) +
+  scale_color_manual(
+    values = c("Legendenbeschriftung" = "Farbe"),
+    name = NULL
+  ) +
+  labs(
+    title = "Abbildungsnummer",
+    x = "Beschriftung_x_Achse",
+    y = "Beschriftung_y_Achse",
+    caption = "Quellenangabe"
+  ) +
+  theme_minimal(base_size = Schriftgröße) +
+  theme(legend.position = "Position_Legende")
+
+Grafik
+```
+
+* `ggplot()` legt den Datensatz fest. Mit `aes()` ordnen Sie den Achsen Variablen zu. Gilt eine Zuordnung für alle Elemente der Grafik, steht sie in `ggplot()`. Gilt sie nur für ein Element, etwa für eine von zwei Linien, steht sie im jeweiligen `geom_`-Befehl.
+* `geom_line()` zeichnet eine Linie, `geom_point()` einzelne Punkte.
+* `geom_smooth(method = "lm", formula = y ~ x)` ergänzt eine Trendlinie, die auf einer einfachen linearen Regression der y-Variable auf die x-Variable beruht.
+* Steht `color = "Legendenbeschriftung"` innerhalb von `aes()`, erhält das Element einen eigenen Eintrag in der Legende. Mit `scale_color_manual()` legen Sie fest, welche Farbe zu welchem Eintrag gehört.
+* `labs()` beschriftet Titel, Achsen und Quellenangabe. `theme_minimal()` und `theme()` bestimmen das Erscheinungsbild, etwa die Schriftgröße und die Position der Legende.
+
+Weitere Informationen finden Sie unter: https://ggplot2.tidyverse.org/.
+
+#>
+
+**Aufgabe:** Nutzen Sie `ggplot()`, um die Entwicklung der Flächenpreise und des Agrargüterpreisindexes in den USA grafisch darzustellen. Setzen Sie auf der x-Achse `year` ein und auf der y-Achse `price_per_acre_chg` und `commodity_index_chg`. Speichern Sie die Grafik in der Variable `grafik_1_1` und geben Sie diese aus.
+```{r}
+
+#< fill_in
+grafik_1_1 <- ggplot(data_prices_timeseries, aes(x = ___)) +
+  geom_line(aes(y = ___,  color = "Preis pro Acre"),   linewidth = 1) +
+  geom_line(aes(y = ___, color = "Agrargüterpreisindex"),  linewidth = 1) +
+  scale_color_manual(
+    values = c(
+      "Preis pro Acre"  = "#1A476F",
+      "Agrargüterpreisindex" = "#90353B"
+    ),
+    name = NULL
+  ) +
+  labs(
+    title = "Abbildung 1",
+    x = "Jahr",
+    y = "Δ zum Vorjahr in %",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1451"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+
+grafik_1_1
+
+#>
+
+grafik_1_1 <- ggplot(data_prices_timeseries, aes(x = year)) +
+  geom_line(aes(y = price_per_acre_chg,  color = "Preis pro Acre"),   linewidth = 1) +
+  geom_line(aes(y = commodity_index_chg, color = "Agrargüterpreisindex"),  linewidth = 1) +
+  scale_color_manual(
+    values = c(
+      "Preis pro Acre"  = "#1A476F",
+      "Agrargüterpreisindex" = "#90353B"
+    ),
+    name = NULL
+  ) +
+  labs(
+    title = "Abbildung 1",
+    x = "Jahr",
+    y = "Δ zum Vorjahr in %",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1451"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+
+grafik_1_1
+
+```
+Abbildung 1 zeigt die jährliche Veränderung des Agrargüterpreisindexes sowie der Flächenpreise in Prozent für die Jahre 1910 bis 1930. Zu erkennen ist, dass der Agrargüterpreisindex und die Flächenpreise bis 1920 überwiegend gemeinsam wachsen. Der Agrargüterpreisindex verzeichnet 1920 mit rund 35 % seine höchste Wachstumsrate, die Flächenpreise wuchsen hingegen bereits 1919 am stärksten. Da beide Wachstumsraten 1920 noch positiv sind und 1921 ins Negative umschlagen, erreichen sowohl der Index als auch die Flächenpreise im Jahr 1920 einen Höchststand für den Beobachtungszeitraum. Anschließend brechen beide Größen stark und abrupt ein. Die Entwicklung der Flächenpreise bleibt für den Rest des Beobachtungszeitraums in den 1920er-Jahren negativ, wohingegen der Agrargüterpreisindex nach seinem Einbruch bis 1925 wieder in mehreren Jahren positive Wachstumsraten erkennen lässt und erst gegen Ende des Jahrzehnts wieder stark negativ wächst. Nach dem Einbruch beider Kennzahlen ist die gemeinsame Entwicklung, die zuvor zu beobachten war, nicht mehr gegeben.
+
+Im Folgenden untersuchen wir mögliche Ursachen für die in der Grafik dargestellte Entwicklung.
+
+#< quiz "Externer_Schock"
+question: Welche Art von Ereignis oder Entwicklung geht einher mit dem massiven Umschwung bei der Preisentwicklung von 1917 bis 1921 und hängt somit unmittelbar mit dem *Boom and Bust* zusammen?
+sc:
+- Neue chemische Verfahren für Düngemittel ermöglichten innerhalb kurzer Zeit massive Erntesteigerungen, welche den Bedarf an Fläche schlagartig reduzierten.
+- Maschineller Fortschritt in der Landwirtschaft erhöhte die Produktivität der Fläche so stark, dass die Nachfrage nach dieser als Reaktion darauf massiv nachgab.
+- Der Erste Weltkrieg sorgte zuerst für starke Einschränkungen der europäischen Agrarproduktion und durch sein Ende wiederum für einen raschen Wiedereintritt der ehemaligen Kriegsteilnehmer in den Weltmarkt. *
+success: Exzellent, Ihre Antwort ist korrekt!
+failure: Versuchen Sie es noch einmal.
+#>
+
+Die Autoren erklären die in Abbildung 1 sichtbare Entwicklung mit dem Ersten Weltkrieg. Bereits mit Kriegsbeginn schnellte der Agrargüterpreisindex nach oben. Auf die Flächenpreise wirkte sich der Krieg dagegen erst aus, als ab etwa 1915 wieder Schiffe den Atlantik querten und US-Exporte nach Europa ermöglichten. Das Ende des Booms leitete die Rückkehr russischer und europäischer Anbieter von Getreide und Öl auf den Weltmarkt ein, woraufhin der Index nachgab. (vgl. Rajan & Ramcharan, 2015)
+
+Nach Johnson (1974) gingen die landwirtschaftlichen Einkommen zwischen 1919 und 1921 um 60 % zurück. In den folgenden Jahren erholten sie sich jedoch wieder, wenngleich sie in den 1920er-Jahren ihre früheren Höchststände nicht mehr erreichten. Dass viele Landwirte die 1920er-Jahre dennoch als krisenhaft empfunden haben dürften, erklärt er mit dem Vergleich zu den außergewöhnlich hohen Einkommen der Jahre 1917 bis 1920.
+
+Der geschätzte Wert landwirtschaftlichen Grundbesitzes stieg je Acre in den USA zwischen 1913 und 1920 um rund 70 %, wobei der Großteil des Anstiegs auf die Jahre ab 1916 entfiel (eigene Berechnungen; vgl. U.S. Department of Agriculture, 1931, S. 1025, Tabelle 540). Alston et al. (1994) halten die These einer flächendeckenden Agrarkrise in den 1920er-Jahren für nicht haltbar. Die Mehrheit der landwirtschaftlichen Betriebe stand nach ihrer Einschätzung wirtschaftlich solide da. In ernste Bedrängnis gerieten demnach vor allem jene Landwirte, die in den letzten Boomjahren vor 1920 umfangreiche Kredite aufgenommen hatten.
+
+Da wir nun differenziert in die Frage der Entwicklung der Flächenpreise und des Agrargüterpreisindexes eintauchen wollen, benötigen wir breiter aufgestellte Daten. Diese finden wir in einem anderen Datensatz. Die neuen Daten stellen die Situation nicht mehr einheitlich auf Bundesebene dar, sondern liefern feingliedrigere Informationen auf der Ebene der Countys.
+
+Der Datensatz `County_Master.rds` fasst die County-Daten aus den Replikationsdaten von Rajan & Ramcharan (2019) in einem einzigen Datensatz zusammen, den Sie im gesamten Problemset verwenden.
+
+**Aufgabe:** Lesen Sie den Datensatz `County_Master.rds` ein und speichern Sie diesen in der Variable `data_master` ab. 
+```{r}
+
+#< task
+data_master <- read_rds("County_Master.rds")
+
+#>
+```
+
+Bevor Sie tiefer in den Inhalt des geladenen Datensatzes eintauchen, empfiehlt es sich, vorab abzuklären, wie umfangreich der vorliegende Datensatz insgesamt ist.
+
+**Aufgabe:** Um die Dimensionen des Datensatzes `data_master` zu bestimmen, müssen wir ihn mit einer passenden Funktion verknüpfen. Hierfür eignet sich `dim()`, die die Anzahl der Zeilen und Spalten ausgibt. Setzen Sie den Pipe-Operator `|>` in den Platzhalter `___` ein, um beide zu verbinden. Sie übergeben damit den Datensatz als erstes Argument an die folgende Funktion.
+```{r}
+#< fill_in
+data_master ___ dim()
+
+#>
+
+data_master |> dim()
+
+```
+
+Zu erkennen ist, dass der Datensatz aus 3341 Beobachtungen besteht und aus 59 Spalten, also unterschiedlichen Variablen.
+
+Da der Datensatz sehr umfangreich ist, wäre eine reine Ausgabe der ersten Zeilen, wie Sie diese bereits kennen, wenig zielgerichtet. Sinnvoll erscheint es, sich für den Moment auf jene Variablen zu konzentrieren, die für dieses Kapitel relevant und für das allgemeine Verständnis des Datensatzes wichtig sind. 
+
+**Aufgabe:** Kombinieren Sie den Ihnen bereits bekannten `head()`-Befehl mit der `select()`-Funktion. Die `select()`-Funktion ermöglicht es Ihnen, gezielt Variablen wie `fips`, `win_price_per_acre_chg_1910_1920_log`, `win_commodity_index_chg_1917_1920` und `state` aus einem Datensatz auszuwählen und anschließend auszugeben. Die Bedeutung dieser Variablen erläutern wir im Anschluss an die Ausgabe.
+```{r}
+#< fill_in
+data_master |>
+  ___(fips, win_price_per_acre_chg_1910_1920_log, win_commodity_index_chg_1917_1920, state) |>
+  head()
+#>
+
+data_master |>
+  select(fips, win_price_per_acre_chg_1910_1920_log, win_commodity_index_chg_1917_1920, state) |>
+  head()
+
+```
+
+Der Datensatz beinhaltet Informationen auf County-Ebene. Die Variable `fips` enthält eine Kennziffer, die jedes County eindeutig identifiziert und es so ermöglicht, jede Beobachtung einem konkreten County zuzuordnen. Die Zugehörigkeit einer Beobachtung bzw. eines Countys zum entsprechenden Bundesstaat geht aus der Variable `state` hervor, die jeden Bundesstaat über eine eindeutige numerische Kennziffer kodiert (z. B. 48 für Texas). Im Gegensatz dazu war im vorherigen Datensatz `data_prices_timeseries` jede Beobachtung ein Durchschnittswert für die gesamten USA in einem Jahr. Die Daten liegen somit feingliedriger vor als in der Betrachtung auf Bundesebene.
+  
+Zu den in `data_master` enthaltenen Kennzahlen gehören primär `win_price_per_acre_chg_1910_1920_log` und `win_commodity_index_chg_1917_1920`. Die Variable `win_price_per_acre_chg_1910_1920_log` misst für jedes County die kumulierte Veränderung des logarithmierten Preises pro Acre zwischen 1910 und 1920. Die Variable `win_commodity_index_chg_1917_1920` bildet für jedes County die durchschnittliche jährliche Veränderung des Agrargüterpreisindexes von 1917 bis 1920 ab.
+
+Kwak & Kim (2017) nennen die Winsorisierung als eine Methode, um mit den Problemen umzugehen, die Ausreißer bei der Schätzung statistischer Größen verursachen. Nach Wilcox (2003, S. 64–65) entfernt die Winsorisierung einen festgelegten Anteil der kleinsten und größten Beobachtungen nicht, sondern ersetzt deren Werte. Die kleinsten Werte nehmen dabei den niedrigsten und die größten Werte den höchsten Wert an, den das Verfahren unverändert lässt.
+
+Variablen mit dem Präfix `win_`, etwa `win_price_per_acre_chg_1910_1920_log`, liegen im Datensatz in winsorisierter Form vor. Die Autoren nennen eine Winsorisierung am 1. und 99. Perzentil.
+
+Im Laufe dieses Problemsets werden Sie mehrfach Variablen wiedererkennen, die Sie anschließend nur in einem anderen oder ergänzenden Kontext nutzen. Um den Lesefluss nicht einzuschränken, erläutert das Problemset diese Variablen in den meisten Fällen nicht erneut ausführlich. Sollte Ihnen die Bedeutung einer Variable nicht mehr klar sein, können Sie jederzeit zur entsprechenden Erklärung im Problemset zurückkehren.
+
+Nicht für jedes County liegen alle benötigten Angaben vor. Für die folgende Grafik benötigen wir Countys, für die sowohl die Veränderung des Agrargüterpreisindexes als auch die Veränderung der Flächenpreise bekannt sind. Die Funktion `drop_na()` entfernt alle Zeilen, die in den angegebenen Variablen einen fehlenden Wert (`NA`) enthalten.
+
+**Aufgabe:** Entfernen Sie mit `drop_na()` alle Countys, in denen Angaben zum Agrargüterpreisindex oder zu den Flächenpreisen fehlen. Ersetzen Sie dazu den Platzhalter `___` durch die Funktion.
+```{r}
+#< fill_in
+data_master_gefiltert <- data_master |>
+  ___(win_price_per_acre_chg_1910_1920_log, win_commodity_index_chg_1917_1920)
+#>
+
+data_master_gefiltert <- data_master |>
+  drop_na(win_price_per_acre_chg_1910_1920_log, win_commodity_index_chg_1917_1920)
+```
+
+#< award "Daten bearbeiten"
+Glückwunsch! Sie sind nun selbstständig in der Lage, Daten zu bearbeiten und Zeilen mit fehlenden Werten zu entfernen.
+#>
+
+Da der Preisanstieg bei Agrargütern zwischen 1917 und 1920 am stärksten ausfiel, berechnen die Autoren für genau diesen Zeitraum je County die Veränderung des Agrargüterpreisindexes und verwenden sie in ihrer gesamten Analyse als Maß für den exogenen Schock auf den Ertragswert der Flächen (vgl. Rajan & Ramcharan, 2015).
+
+**Aufgabe:** Führen Sie den gegebenen Code mit `check` aus, der mittels der Funktion `ggplot()` aus dem Paket `ggplot2` ein Punktdiagramm samt Trendlinie erstellt. Die Grafik stellt die Veränderung des Agrargüterpreisindexes auf der x-Achse gegenüber den Veränderungen der Flächenpreise auf der y-Achse dar.
+```{r}
+
+#< task 
+grafik_1_2 <- ggplot(data_master_gefiltert, aes(x = win_commodity_index_chg_1917_1920, y = win_price_per_acre_chg_1910_1920_log)) +
+  geom_point(color = "#1A476F", alpha = 0.5, size = 1.5) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#90353B", linewidth = 1) +
+  labs(
+    title = "Abbildung 2",
+    x = "Δ Agrargüterpreisindex, 1917–1920",
+    y = "Δ Log-Preis pro Acre, 1910–1920",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1452"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank())
+
+grafik_1_2
+#>
+```
+
+Abbildung 2 stellt das Wachstum des Agrargüterpreisindexes während der Boomphase von 1917 bis 1920 dem Anstieg der Flächenpreise zwischen 1910 und 1920 gegenüber. Anders als bei der vorherigen Betrachtung auf nationaler Ebene steht hier jeder Punkt für ein einzelnes County. Die eingezeichnete Trendlinie deutet auf eine positive Assoziation zwischen beiden Größen hin. Auch ist zu erkennen, wie stark die Veränderung des Agrargüterpreisindexes zwischen den Countys variiert. Im Gegensatz zu den Autoren verzichtet Abbildung 2 dabei bewusst auf statistische Konzepte wie Fixeffekte, die das Problemset erst in Abschnitt 3.3 einführt.
+
+#< quiz "Korrelation_kausalitaet"
+question: Bisher konnten Sie eine Assoziation zwischen den Flächenpreisen und dem Agrargüterpreisindex beobachten. Welche Schlussfolgerung lässt sich aus dieser Beobachtung heraus treffen?
+sc:
+- Der Agrargüterpreisindex hat die Flächenpreise getrieben.
+- Noch nichts über Kausalität. Es liegt bisher nur eine Korrelation vor, für Kausalität ist es zu früh. *
+- Die Flächenpreise haben den Agrargüterpreisindex getrieben.
+success: Exzellent, Ihre Antwort ist korrekt!
+failure: Versuchen Sie es noch einmal.
+#>
+
+**Zusammenfassung**
+
+Im Verlauf des Kapitels haben wir die Flächenpreise und den Agrargüterpreisindex sowohl auf Bundes- als auch auf County-Ebene beobachtet. Auf Bundesebene haben wir festgestellt, dass beide Kennzahlen bis 1920 weitgehend gemeinsam steigen, dann einbrechen und sich danach unterschiedlich entwickeln. Die feingliedrige Betrachtung auf County-Ebene hat zudem gezeigt, dass Countys mit einem stärkeren Anstieg des Agrargüterpreisindexes zwischen 1917 und 1920 im Schnitt auch einen stärkeren Anstieg der Flächenpreise zwischen 1910 und 1920 aufweisen. Es deutet sich somit ein erster Zusammenhang an, doch eine kausale Schlussfolgerung ist nicht möglich, da bisher lediglich eine Korrelation vorliegt. Die Veränderung des Agrargüterpreisindexes von 1917 bis 1920 wird uns in späteren Analysen als Maß für den Schock auf den Ertragswert der Flächen dienen.
+
+Es ist jedoch noch offen, welche anderen Faktoren die Entwicklung von Flächenpreisen beeinflussen könnten und womöglich für die divergierende Entwicklung von Flächenpreisen und Agrargüterpreisindex ursächlich sind. Nach der eingangs dargelegten These kommt dafür vor allem die Kreditverfügbarkeit infrage, die wir im nächsten Kapitel in den Blick nehmen.
+
+## Exercise 2 -- Zinsen, Banken und Flächenpreise
+
+Kapitel 1 endet mit der Frage, ob neben dem Agrargüterpreisindex auch die Kreditverfügbarkeit die Flächenpreise beeinflusst hat und somit womöglich die auseinandergehende Entwicklung von Flächenpreisen und Agrargüterpreisindex erklären könnte, die vor dem Einbruch beider Werte weitgehend gemeinsam verlief. Dieses Kapitel richtet den Blick deshalb auf die Kreditbedingungen im Jahr 1920. Dazu stellen wir die Zinsen in den einzelnen Countys zunächst der Zahl der Banken im selben County gegenüber, um einen Anhaltspunkt für einen potenziellen Zusammenhang zu finden. Anschließend untersuchen wir, welche geografischen Unterschiede sich innerhalb der USA für die regional üblichen Zinssätze sowie die Flächenpreise finden lassen und ob diese zusammenhängen.
+
+Die empirische Prüfung dieser Überlegung erfordert ein Maß für die Kreditverfügbarkeit im frühen 20. Jahrhundert. Als Stellvertreter dient dafür die Zahl der Banken in einem County. Da der Bankenmarkt damals noch stark lokal geprägt war, verschärfen mehr Banken in einem County den Wettbewerb am Kreditmarkt vor Ort und erweitern so das potenzielle Kreditangebot. (vgl. Rajan & Ramcharan, 2015)
+
+Den Zinssatz und die Zahl der Banken im Jahr 1920 enthält der Datensatz `County_Master.rds`, den Sie bereits aus Kapitel 1 kennen. Sie liegen dort in den Variablen `interest_rate_1920` und `num_banks_1920` vor.
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` erneut in die Variable `data_master`. Führen Sie den Code mit `check` aus.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+Wie umfangreich der Datensatz `data_master` insgesamt ist, wissen Sie bereits aus Kapitel 1. Statt erneut alle 59 Variablen zu betrachten, konzentrieren wir uns daher im Folgenden nur auf jene Variablen, die Sie für dieses Kapitel benötigen.
+
+**Aufgabe:** Wählen Sie mit `select()` die Kennziffer `fips` sowie die Variablen `interest_rate_1920` und `num_banks_1920` aus, die Sie in diesem Kapitel benötigen. Ersetzen Sie dazu die Platzhalter `___`. Der gegebene Code gibt anschließend mit `head()` die ersten Zeilen aus.
+```{r}
+#< fill_in
+data_master |>
+  select(___, ___, ___) |>
+  head()
+#>
+
+data_master |>
+  select(fips, interest_rate_1920, num_banks_1920) |>
+  head()
+```
+
+Jede Zeile steht für ein US-County, das die Kennziffer `fips` eindeutig identifiziert. Die Variable `interest_rate_1920` gibt den durchschnittlichen Zinssatz in Prozent an, den Landwirte im County im Jahr 1920 für ihre Kredite zahlten. `num_banks_1920` enthält die absolute Zahl der dort zu diesem Zeitpunkt tätigen Banken. Nicht für jedes County liegen beide Angaben vor.
+
+Aus den ersten Zeilen allein lässt sich noch kein Zusammenhang zwischen den beiden Größen erkennen. Bevor Sie die Daten grafisch auswerten, überlegen Sie zunächst, welchen Zusammenhang Sie erwarten.
+
+#< quiz "2_Erwartung_Banken_Zins"
+question: Welchen Zusammenhang zwischen der Zahl der Banken und dem Zinssatz in einem County erwarten Sie, wenn die Bankenzahl für die Kreditverfügbarkeit steht?
+sc:
+- Einen negativen, da mehr Banken den Wettbewerb um Kreditnehmer verschärfen und das Kreditangebot vor Ort erweitern. *
+- Einen positiven, da viele Banken auf eine hohe Kreditnachfrage hindeuten, die die Zinsen steigen lässt.
+- Keinen, da Banken ihre Zinsen damals landesweit einheitlich festlegten.
+success: Richtig! Ob sich diese Erwartung in den Daten zeigt, prüfen Sie im Folgenden grafisch.
+failure: Noch nicht ganz. Überlegen Sie, wie sich ein stärkerer Wettbewerb unter den Banken auf den Preis eines Kredits auswirkt.
+#>
+
+**Aufgabe:** Befüllen Sie den Platzhalter für die y-Achse mit dem durchschnittlichen Zinssatz eines Countys `interest_rate_1920` und die x-Achse mit der Zahl der im County tätigen Banken `num_banks_1920`.
+```{r}
+
+#< fill_in
+
+grafik_2_1 <- ggplot(data_master, aes(x = ___, y = ___)) +
+  geom_point(color = "#1A476F", alpha = 0.5, size = 1.5) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#90353B", linewidth = 1) +
+  labs(
+    title = "Abbildung 3",
+    x = "Anzahl der Banken, 1920",
+    y = "Zinssatz in %, 1920",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1447"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank())
+
+grafik_2_1
+
+#>
+
+grafik_2_1 <- ggplot(data_master, aes(x = num_banks_1920, y = interest_rate_1920)) +
+  geom_point(color = "#1A476F", alpha = 0.5, size = 1.5) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#90353B", linewidth = 1) +
+  labs(
+    title = "Abbildung 3",
+    x = "Anzahl der Banken, 1920",
+    y = "Zinssatz in %, 1920",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1447"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank())
+
+grafik_2_1
+
+```
+Abbildung 3 zeigt, dass Countys mit mehr Banken im Jahr 1920 im Schnitt niedrigere Zinssätze aufweisen. Beide Kennzahlen streuen dabei erheblich. Die Zinssätze reichen von etwa 4 % bis 10 %, die Zahl der Banken reicht von Countys ohne eine einzige Bank bis zu über 40 Banken. Die meisten Countys verfügen über mehrere, aber weniger als 30 Banken und weisen einen Zinssatz zwischen etwa 5 % und 8 % auf.
+
+Die These, dass die Zahl der Banken die Kreditverfügbarkeit in einem County abbildet, lässt sich an diesem Punkt jedoch noch nicht verifizieren. Die Zahl der Banken könnte ebenso andere Eigenschaften eines Countys widerspiegeln. (vgl. Rajan & Ramcharan, 2015)
+
+Nachdem sich ein Zusammenhang zwischen der Zahl der Banken und dem Zinsniveau gezeigt hat, untersuchen wir im Folgenden, ob sich die Kreditbedingungen der Banken innerhalb der USA wesentlich unterscheiden. Dazu stellen wir das Zinsniveau der Countys auf einer Karte dar und prüfen, ob sich zwischen den Regionen systematische Unterschiede zeigen.
+
+**Aufgabe:** Laden Sie den Datensatz `interest_land_maps_1920.rds` in die Variable `data_interest_land_maps_1920`. Lassen Sie sich anschließend einen ersten Einblick in den Datensatz mittels `head()` geben.
+```{r}
+#< task
+data_interest_land_maps_1920 <- read_rds("interest_land_maps_1920.rds")
+head(data_interest_land_maps_1920)
+
+#> 
+```
+
+Der Datensatz enthält für jedes County den durchschnittlichen Zinssatz `interest_rate_1920` und den durchschnittlichen Preis pro Acre `price_per_acre_1920` im Jahr 1920. Für beide Größen liegt mit `interest_rate_1920_cat` und `price_per_acre_1920_cat` bereits eine Einteilung in vier Kategorien vor, die Sie zur farblichen Darstellung auf den Karten nutzen. Die Variable `geometry` enthält die Grenzen jedes Countys und wurde im Rahmen der Datenvorverarbeitung über das `tigris`-Paket hinzugefügt. `ggplot()` benötigt sie, um die genannten Variablen auf einer Karte der USA auf County-Ebene darzustellen.
+
+**Aufgabe:** Stellen Sie die durchschnittlichen Zinssätze der Countys für das Jahr 1920 auf einer Karte der USA dar. Nutzen Sie dazu die Einteilung der Countys in vier Kategorien nach ihrem Zinsniveau `interest_rate_1920_cat`, und setzen Sie diese Variable für die Einfärbung `fill` in den Platzhalter `___` ein.
+```{r}
+#< fill_in
+grafik_2_2 <- ggplot(data_interest_land_maps_1920) +
+  # Countys nach Zinsniveau einfärben
+  geom_sf(aes(fill = ___), color = "white", linewidth = 0.05) +
+  # Farbpalette und Legende festlegen, Countys ohne Daten grau darstellen
+  scale_fill_brewer(
+    palette = "Blues", na.value = "grey90",
+    name = "Durchschnittlicher\nZinssatz in %, 1920",
+    labels = \(x) replace(x, is.na(x), "Keine Daten")
+  ) +
+  # Flächentreue Projektion der USA
+  coord_sf(crs = 5070) +
+  labs(
+    title = "Abbildung 4",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1449"
+  ) +
+  # Achsen und Hintergrund ausblenden
+  theme_void(base_size = 11) +
+  theme(legend.position = "bottom")
+
+grafik_2_2
+#>
+
+grafik_2_2 <- ggplot(data_interest_land_maps_1920) +
+  # Countys nach Zinsniveau einfärben
+  geom_sf(aes(fill = interest_rate_1920_cat), color = "white", linewidth = 0.05) +
+  # Farbpalette und Legende festlegen, Countys ohne Daten grau darstellen
+  scale_fill_brewer(
+    palette = "Blues", na.value = "grey90",
+    name = "Durchschnittlicher\nZinssatz in %, 1920",
+    labels = \(x) replace(x, is.na(x), "Keine Daten")
+  ) +
+  # Flächentreue Projektion der USA
+  coord_sf(crs = 5070) +
+  labs(
+    title = "Abbildung 4",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1449"
+  ) +
+  # Achsen und Hintergrund ausblenden
+  theme_void(base_size = 11) +
+  theme(legend.position = "bottom")
+
+grafik_2_2
+```
+
+#< award "Karten erstellen"
+Glückwunsch! Sie sind nun in der Lage, Daten auf einer Karte darzustellen.
+#>
+
+Abbildung 4 zeigt, dass erhebliche Differenzen bezüglich des Zinsniveaus zwischen den einzelnen Countys bzw. zwischen geografischen Großräumen bestehen. In Ansätzen zeigen sich diese auch entlang der Grenzen von Bundesstaaten. Die Regionen im Nordosten und im Mittleren Westen der USA weisen allgemein ein niedriges Zinsniveau auf. Höher ist es dagegen in den südlichen Regionen sowie in den Bundesstaaten im Westen, die östlich der Pazifikstaaten liegen.
+
+Im Anschluss prüfen wir, ob auch die Flächenpreise zwischen den Regionen variieren und ob sich ein geografischer Zusammenhang mit dem regionalen Zinsniveau aus Abbildung 4 erkennen lässt.
+
+**Aufgabe:** Stellen Sie die durchschnittlichen Flächenpreise pro County auf einer Karte der USA dar. Nutzen Sie nicht die konkreten Flächenpreise `price_per_acre_1920`, sondern die vorhandene Einteilung der Countys `price_per_acre_1920_cat` in vier Preisgruppen. Ergänzen Sie dazu die Variable für die Einfärbung `fill` im bereitgestellten Code nach dem Vorbild von `grafik_2_2`.
+```{r}
+
+#< fill_in
+grafik_2_3 <- ggplot(data_interest_land_maps_1920) +
+  # Countys nach Preisniveau einfärben
+  geom_sf(aes(fill = ___), color = "white", linewidth = 0.05) +
+  # Farbpalette und Legende festlegen, Countys ohne Daten grau darstellen
+  scale_fill_brewer(
+    palette = "Blues", na.value = "grey90",
+    name = "Durchschnittlicher\nPreis pro Acre in $, 1920",
+    labels = \(x) replace(x, is.na(x), "Keine Daten")
+  ) +
+  # Flächentreue Projektion der USA
+  coord_sf(crs = 5070) +
+  labs(
+    title = "Abbildung 5",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1450"
+  ) +
+  # Achsen und Hintergrund ausblenden
+  theme_void(base_size = 11) +
+  theme(legend.position = "bottom")
+
+grafik_2_3
+
+#>
+
+grafik_2_3 <- ggplot(data_interest_land_maps_1920) +
+  # Countys nach Preisniveau einfärben
+  geom_sf(aes(fill = price_per_acre_1920_cat), color = "white", linewidth = 0.05) +
+  # Farbpalette und Legende festlegen, Countys ohne Daten grau darstellen
+  scale_fill_brewer(
+    palette = "Blues", na.value = "grey90",
+    name = "Durchschnittlicher\nPreis pro Acre in $, 1920",
+    labels = \(x) replace(x, is.na(x), "Keine Daten")
+  ) +
+  # Flächentreue Projektion der USA
+  coord_sf(crs = 5070) +
+  labs(
+    title = "Abbildung 5",
+    caption = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1450"
+  ) +
+  # Achsen und Hintergrund ausblenden
+  theme_void(base_size = 11) +
+  theme(legend.position = "bottom")
+
+grafik_2_3
+
+```
+
+Abbildung 5 zeigt, dass sich auch die Flächenpreise 1920 deutlich zwischen den Regionen unterschieden. Unterschiede entlang der Grenzen von Bundesstaaten lassen sich aber im Gegensatz zum Zinsniveau kaum erkennen. Hohe Flächenpreise liegen besonders im Mittleren Westen sowie in Teilen der Ostküste und entlang des Mississippi vor. Im Westen der USA liegen die Flächenpreise, abgesehen von einigen Countys an der Pazifikküste und besonders in Kalifornien, deutlich niedriger als im Mittleren Westen.
+
+Hervorzuheben ist, dass die Gegenüberstellung der Abbildungen 4 und 5 eine geografische Assoziation zwischen Zinsniveau und Flächenpreisen andeutet. In Regionen, in denen die Zinsen niedrig sind, liegen die Flächenpreise tendenziell höher. Am deutlichsten zeigt sich dies für Kalifornien und den Mittleren Westen. Dieser Eindruck beruht jedoch lediglich auf dem Vergleich zweier Karten und berücksichtigt keine weiteren Einflussgrößen.
+
+**Zusammenfassung**
+
+In diesem Kapitel haben wir drei Zusammenhänge für das Jahr 1920 betrachtet. Abbildung 3 zeigt, dass Countys mit mehr Banken im Schnitt niedrigere Zinsen aufweisen. Die Abbildungen 4 und 5 machen deutliche regionale Unterschiede bei Zinsen und Flächenpreisen sichtbar. Der Kartenvergleich deutet darauf hin, dass niedrige Zinsen geografisch mit höheren Flächenpreisen einhergingen. Die eingangs aufgeworfenen Zusammenhänge lassen sich damit in den Daten erkennen.
+
+Im nächsten Kapitel gehen wir einen Schritt weiter und prüfen mithilfe der linearen Regression, ob sich auch zwischen der Zahl der Banken und den Flächenpreisen ein Zusammenhang zeigt und ob dieser bestehen bleibt, wenn weitere Einflussgrößen berücksichtigt werden.
+
+## Exercise 3 -- Banken und Flächenpreise
+
+Kapitel 2 hat gezeigt, dass Countys mit mehr Banken im Schnitt niedrigere Zinsen aufwiesen und Flächen dort tendenziell teurer waren, wo Kredit günstig war. Ob die Kreditverfügbarkeit die Flächenpreise tatsächlich beeinflusst, lässt sich mit diesen deskriptiven Vergleichen jedoch nicht beantworten.
+
+In diesem Kapitel prüfen wir den ersten Teil der eingangs dargelegten These. Dazu untersuchen wir, ob der Zusammenhang zwischen Banken und Flächenpreisen auch dann bestehen bleibt, wenn wir weitere Einflüsse einbeziehen. Ob die Zahl der Banken tatsächlich für die Kreditverfügbarkeit steht, untersucht anschließend Kapitel 4.
+
+Hierfür nutzen wir die lineare Regression und erweitern sie schrittweise. Abschnitt 3.1 führt die Methode am Anwendungsfall ein. Abschnitt 3.2 ergänzt clusterrobuste Standardfehler, Abschnitt 3.3 berücksichtigt über Fixeffekte für die Bundesstaaten und Kontrollvariablen weitere Einflussfaktoren auf die Flächenpreise. Im letzten Abschnitt 3.4 nutzen wir die Zahl der vor dem Preisboom tätigen Banken, um einer Verzerrung durch eine gezielte Ansiedlung von Banken in Regionen mit steigenden Preisen vorzubeugen.
+
+## Exercise 3.1 -- Basisregression
+
+In diesem Abschnitt schätzen wir eine erste lineare Regression, auf der die meisten späteren Analysen von Rajan & Ramcharan aufbauen. Wir beginnen mit der einfachsten Form des Verfahrens, die die Autoren selbst nur in erweiterter Form nutzen. Der Abschnitt schafft daher vor allem das methodische Verständnis für die Analysen der folgenden Kapitel. Am Ende des Abschnitts sind wir erstmals in der Lage, den Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen zu quantifizieren, auch wenn das Vorgehen methodisch noch Einschränkungen unterliegt.
+
+Den einfachsten Weg, die Zahl der Banken in einem County mit den dortigen Flächenpreisen in Verbindung zu setzen, bietet eine einfache lineare Regression. Das Modell unterstellt einen linearen Zusammenhang zwischen zwei logarithmierten Variablen. Bildet die Zahl der Banken tatsächlich die Kreditverfügbarkeit ab, erwarten wir nach den Ergebnissen aus Kapitel 2 einen positiven Koeffizienten $\beta_1$.
+
+Die entsprechende Regressionsgleichung lautet:
+
+$$
+\log(\text{Preis pro Acre}_i) = \beta_0 + \beta_1 \cdot \log(\text{Banken}_i) + \varepsilon_i \quad \text{(1)}
+$$
+
+* $\log(\text{Preis pro Acre}_i)$: Log-Preis pro Acre im County $i$, 1920 (`price_per_acre_1920_log`). Abhängige Variable.
+* $\log(\text{Banken}_i)$: Log-Anzahl der Banken im County $i$, 1920 (`num_banks_1920_log`). Gezählt werden alle Banken. Zentrale erklärende Variable.
+* $\beta_0$: Konstante der Regression.
+* $\beta_1$: Koeffizient der Log-Anzahl der Banken. Er gibt an, wie stark der Preis pro Acre im Schnitt mit der Bankenzahl zusammenhängt.
+* $\varepsilon_i$: Fehlerterm. Er umfasst alle Einflüsse auf den Preis pro Acre, die nicht im Modell enthalten sind.
+* $i$: Index für das County.
+
+Beide Variablen liegen im Datensatz bereits in logarithmierter Form vor. Sie müssen sie nach dem Laden daher nicht weiter transformieren, bevor Sie die Regression schätzen.
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds`, der die für die Regression notwendigen Variablen enthält, in die Variable `data_master`.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+#< info "Regressionen mit feols()"
+
+Die Funktion `feols()` aus dem Paket `fixest` schätzt lineare Regressionen. Links der Tilde `~` steht die abhängige Variable, rechts davon die erklärende Variable. Mit `data` geben Sie den Datensatz an.
+
+```{r eval = FALSE}
+
+library(fixest)
+
+# Regression einer abhängigen Variablen auf eine unabhängige Variable
+regressionsmodell <- feols(
+  Abhängige_Variable ~ Unabhängige_Variable,
+  data = datensatz
+)
+
+```
+
+Die Funktion ermöglicht zusätzlich die Nutzung von Fixeffekten und clusterrobusten Standardfehlern. Beide Erweiterungen lernen Sie in Abschnitt 3.2 und 3.3 kennen.
+
+Weitere Informationen über das Paket `fixest` finden Sie unter: https://lrberge.github.io/fixest/ und https://cran.r-project.org/web/packages/fixest/vignettes/fixest_walkthrough.html. 
+
+#>
+
+#< info "Daten filtern mit filter()"
+
+Die Funktion `filter()` aus dem Paket `dplyr` behält nur die Zeilen eines Datensatzes, die eine angegebene Bedingung erfüllen. Alle anderen Zeilen entfernt sie, auch solche mit einem fehlenden Wert in der geprüften Variable.
+
+```{r eval = FALSE}
+
+library(dplyr)
+
+datensatz_gefiltert <- datensatz |>
+  filter(Variable_1 <= Schwellenwert, Variable_2 == Wert)
+
+```
+
+Mehrere Bedingungen trennen Sie mit einem Komma. Eine Zeile bleibt nur erhalten, wenn alle Bedingungen zutreffen.
+
+Weitere Informationen finden Sie unter: https://dplyr.tidyverse.org/reference/filter.html.
+
+#>
+
+
+**Aufgabe:** Erstellen Sie Ihre erste Regression `m_3_1` mit dem Datensatz `data_master`. Nutzen Sie `price_per_acre_1920_log` als abhängige und `num_banks_1920_log` als unabhängige Variable. Für die technische Implementierung nutzen Sie die Informationen aus der Infobox `Regressionen mit feols()`. Der gegebene Code entfernt zudem alle Countys ohne Angabe zum Bundesstaat (`state`). Die folgenden Modelle im Kapitel schließen diese Countys automatisch aus. Die Filterung stellt somit sicher, dass Ihr Basismodell auf derselben Stichprobe beruht und mit den späteren Ergebnissen vergleichbar bleibt.
+```{r}
+#< fill_in
+m_3_1 <- feols(
+  ___ ~ ___,
+  data = ___ |> filter(!is.na(state))
+)
+
+#>
+
+m_3_1 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log,
+  data = data_master |> filter(!is.na(state))
+)
+
+```
+
+
+#< award "Lineare Regression"
+
+Glückwunsch! Sie haben Ihre erste lineare Regression mit `feols()` geschätzt.
+
+#>
+
+**Aufgabe:** Lassen Sie sich die Ergebnisse Ihrer Regression mit der Funktion `summary()` ausgeben.
+```{r}
+#< fill_in
+___(m_3_1)
+
+#>
+
+summary(m_3_1)
+```
+
+Die Ausgabe zeigt Ihnen unter `(Intercept)` den geschätzten Koeffizienten für $\beta_0$ und unter `num_banks_1920_log` den Koeffizienten für $\beta_1$. Zusätzlich gibt `Observations` die Anzahl der Beobachtungen an, die in die Schätzung eingeflossen sind.
+
+
+#< quiz "Regression Ergebnisse 1"
+question: Wie viele Beobachtungen nutzt die von Ihnen geschätzte Regression?
+sc:
+- 3341
+- 3008*
+- 2744
+success: Richtig! Countys mit fehlenden Werten fließen nicht in die Schätzung ein.
+failure: Noch nicht ganz. Achten Sie auf die Angabe Observations in der Ausgabe.
+#>
+
+### Interpretation der Regression
+
+Da beide Variablen `num_banks_1920_log` und `price_per_acre_1920_log` logarithmiert sind, unterscheidet sich die Interpretation der Ergebnisse von der einer Regression mit nicht logarithmierten Variablen.
+
+In einem solchen Modell, in dem sowohl die unabhängige als auch die abhängige Variable logarithmiert sind, wie es hier der Fall ist, erfolgt die Interpretation des Steigungskoeffizienten nicht über absolute Werte, sondern über prozentuale Veränderungen. Steigt die unabhängige Variable um 1 %, verändert sich die abhängige Variable im Schnitt um $\beta_1\,\%$. (vgl. von Auer, 2023, S. 345–346)
+
+#< quiz "3_1_log_log_Interpretation"
+question: Liegt die Zahl der Banken in einem County um 10 % höher, geht dies im Durchschnitt einher mit einem Flächenpreis, der …
+sc:
+- um 0,69 % höher liegt.
+- um 6,86 Dollar höher liegt.
+- um etwa 7 % höher liegt.*
+success: Richtig! Im Log-Log-Modell entspricht dies einem um etwa 7 % höheren Flächenpreis.
+failure: Noch nicht ganz. Überlegen Sie, in welcher Einheit die abhängige und die erklärende Variable gemessen sind.
+#>
+
+Die einfache Regression zeigt einen positiven und signifikanten Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen. Liegt die Zahl der Banken in einem County um 10 % höher, liegen die Flächenpreise im Schnitt um etwa 7 % höher. Das Ergebnis entspricht damit der Erwartung aus Kapitel 2. Es handelt sich jedoch lediglich um eine Korrelation. Die Regression vergleicht Countys aus allen Bundesstaaten miteinander, obwohl Kapitel 2 deutliche regionale Unterschiede bei Zinsen und Flächenpreisen gezeigt hat, und berücksichtigt keine weiteren Einflussgrößen auf die Flächenpreise.
+
+**Zusammenfassung**
+
+In diesem Abschnitt haben wir mit der Einführung der linearen Regression die methodische Basis für die folgenden Analysen geschaffen. Wir haben eine erste einfache lineare Regression geschätzt und ihre Koeffizienten bei logarithmierten Variablen interpretiert.
+
+Im nächsten Abschnitt prüfen wir zunächst mithilfe clusterrobuster Standardfehler, ob die Signifikanz des Koeffizienten verlässlich ist, bevor wir in Abschnitt 3.3 weitere Einflussgrößen berücksichtigen.
+
+## Exercise 3.2 -- Standardfehler
+
+Im letzten Abschnitt haben wir mittels der neu eingeführten linearen Regression erstmalig den Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen quantifiziert. Im Laufe des Abschnitts lernen wir die Probleme der Heteroskedastizität und der Autokorrelation für die Standardfehler kennen. Darauf aufbauend führt der Abschnitt clusterrobuste Standardfehler ein, die beide Probleme berücksichtigen. Am Ende des Abschnitts schätzen wir eine Regression mit angepassten Standardfehlern und begründen die entstehenden Unterschiede der geschätzten Standardfehler im Vergleich zum Modell aus Abschnitt 3.1, das noch herkömmliche Standardfehler nutzt.
+
+Die üblichen Standardfehler einer linearen Regression beruhen auf der Annahme, dass weder Heteroskedastizität noch Autokorrelation vorliegt. Tritt eines dieser Probleme auf, sind die Standardfehler fehlerhaft. Damit sind auch die darauf beruhenden t-Werte und Aussagen zur Signifikanz nicht mehr verlässlich. (vgl. Rottmann & Auer, 2010)
+
+Heteroskedastizität liegt vor, wenn sich die Varianz der Fehlerterme $\varepsilon_i$ zwischen den Beobachtungen verändert, etwa wenn die Streuung mit steigenden Werten der erklärenden Variablen zunimmt. Trifft dies nicht zu und weisen die Fehlerterme $\varepsilon_i$ über alle Beobachtungen hinweg dieselbe Varianz auf, spricht man von Homoskedastizität. Die Beobachtungen streuen dann über den gesamten Wertebereich der erklärenden Variablen gleich stark. (vgl. von Auer, 2023, S. 44–45)
+
+Autokorrelation wiederum liegt vor, wenn die Fehlerterme verschiedener Beobachtungen miteinander korrelieren, die Höhe eines Fehlerterms also mit der Höhe eines anderen zusammenhängt (vgl. von Auer, 2023, S. 45–46).
+
+Clusterrobuste Standardfehler bleiben auch bei Heteroskedastizität und korrelierten Fehlertermen innerhalb eines Clusters verlässlich, sofern die Stichprobe eine ausreichend große Zahl an Clustern umfasst. Allerdings unterstellt das Verfahren, dass die Fehlerterme aus unterschiedlichen Clustern nicht miteinander korrelieren. Wer die Abhängigkeit innerhalb der Cluster ignoriert, kann die Schätzunsicherheit deutlich unterschätzen. (vgl. Stock & Watson, 2020, S. 376)
+
+Die Autoren clustern die Standardfehler ihrer Regressionen auf Ebene der Bundesstaaten (`state`).
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` und weisen Sie ihm die Bezeichnung `data_master` zu.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+Die Regressionsgleichung (1) bleibt dabei unverändert. Es ändert sich lediglich die Berechnung der Standardfehler.
+
+**Aufgabe:** Erweitern Sie das bestehende Basismodell um clusterrobuste Standardfehler auf Ebene der Bundesstaaten. Nutzen Sie dafür die Variable `state` und die bereits bekannte Funktion `feols()`, die Ihnen über den Parameter `cluster` die Möglichkeit gibt, ein solches Modell zu schätzen. Speichern Sie das Modell unter `m_3_2` ab.
+```{r}
+#< fill_in
+m_3_2 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log,
+  data = data_master,
+  cluster = ~ ___
+)
+#>
+
+m_3_2 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log,
+  data = data_master,
+  cluster = ~ state
+)
+```
+
+#< info "modelsummary"
+
+Das Paket `modelsummary` mit seiner gleichnamigen Funktion `modelsummary()` erlaubt Ihnen die individuelle Gestaltung und Darstellung von Regressionstabellen.
+
+```{r eval = FALSE}
+
+modelsummary(
+  list("(1)\nSpaltenname" = regressionsmodell),
+  coef_map = c("Variablenname" = "Bezeichnung in der Tabelle"),
+  add_rows = tribble(
+    ~term,          ~"(1)\nSpaltenname",
+    "Zusatzzeile",  "Eintrag"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quellenangabe",
+  output = "gt",
+  title = "Tabellennummer"
+)
+```
+
+* `list()` legt fest, welche Modelle die Tabelle zeigt. Der Name vor `=` wird zur Spaltenüberschrift.
+* `coef_map` wählt die angezeigten Koeffizienten aus und versieht sie mit einer deutschen Bezeichnung. Unter jedem Koeffizienten steht in Klammern sein Standardfehler.
+* `add_rows` ergänzt mithilfe von `tribble()` eigene Zeilen, etwa zu Fixeffekten oder geclusterten Standardfehlern.
+* `gof_map` bestimmt die Kennzahlen unterhalb der Koeffizienten, hier die Zahl der Beobachtungen und das R², sowie deren Nachkommastellen.
+* `stars` legt fest, ab welchem Signifikanzniveau Sternchen erscheinen.
+* `output = "gt"` gibt eine formatierte Tabelle aus. `title` und `notes` ergänzen Überschrift und Quellenangabe.
+
+Weitere Informationen finden Sie unter: https://modelsummary.com/.
+
+#>
+
+**Aufgabe:** Stellen Sie das Basismodell `m_3_1` und das Modell mit clusterrobusten Standardfehlern `m_3_2` mit der Funktion `modelsummary()` gemeinsam in Tabelle 1 dar. Setzen Sie dazu die beiden Modelle in die Platzhalter ein. Damit Sie diesen Abschnitt unabhängig von Abschnitt 3.1 bearbeiten können, schätzt der gegebene Code das Basismodell `m_3_1` zu Beginn erneut. Orientieren Sie sich bei Bedarf an der Infobox `modelsummary`.
+```{r}
+#< fill_in
+
+m_3_1 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log,
+  data = data_master |> filter(!is.na(state))
+)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = ___,
+    "(2)\nLog-Preis pro Acre, 1920" = ___
+  ),
+  coef_map = c("num_banks_1920_log" = "Log-Anzahl der Banken, 1920"),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Nein",                           "Nein",
+    "Fixeffekte",                   "Nein",                           "Nein",
+    "Geclusterte Standardfehler",   "Nein",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung",
+  output = "gt",
+  title = "Tabelle 1"
+)
+#>
+
+m_3_1 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log,
+  data = data_master |> filter(!is.na(state))
+)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_3_1,
+    "(2)\nLog-Preis pro Acre, 1920" = m_3_2
+  ),
+  coef_map = c("num_banks_1920_log" = "Log-Anzahl der Banken, 1920"),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Nein",                           "Nein",
+    "Fixeffekte",                   "Nein",                           "Nein",
+    "Geclusterte Standardfehler",   "Nein",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung",
+  output = "gt",
+  title = "Tabelle 1"
+)
+```
+#< quiz "3_2_Clusterrobuste_Standardfehler"
+question: Vergleichen Sie in Tabelle 1 die Standardfehler der Log-Anzahl der Banken in Modell (1) und Modell (2). Entspricht die Veränderung Ihrer Erwartung?
+sc:
+- Ja, die clusterrobusten Standardfehler fallen größer aus. *
+- Nein, clusterrobuste Standardfehler sollten kleiner ausfallen.
+- Nein, die Standardfehler sollten sich nicht verändern.
+success: Richtig! Der Koeffizient bleibt gleich, nur sein Standardfehler steigt.
+failure: Noch nicht ganz. Vergleichen Sie die Werte in Klammern unter den Koeffizienten.
+#>
+
+Tabelle 1 zeigt für die Log-Anzahl der Banken in beiden Modellen denselben Koeffizienten von 0,686. Der Standardfehler steigt hingegen von 0,015 auf 0,066 und fällt damit mehr als viermal so groß aus. Der Koeffizient bleibt jedoch auf dem 1-%-Niveau signifikant. Der positive Zusammenhang zwischen der Zahl der Banken in einem County und den dortigen Flächenpreisen bleibt somit bestehen.
+
+**Zusammenfassung**
+
+In diesem Abschnitt haben wir clusterrobuste Standardfehler als Verfahren eingeführt, das gegenüber Heteroskedastizität und Autokorrelation robust ist. Im Vergleich zu den Ergebnissen der ersten Regression aus Abschnitt 3.1 zeigten sich identische Koeffizienten. Unterschiedlich waren jedoch die Standardfehler, die durch das neu genutzte Verfahren erheblich größer ausfielen. Clusterrobuste Standardfehler verändern somit nur die Einschätzung der Schätzunsicherheit, nicht den Koeffizienten selbst. Dieser beruht weiterhin auf einem Vergleich von Countys aus allen Bundesstaaten, der keine weiteren Einflussgrößen auf die Flächenpreise berücksichtigt, und könnte daher verzerrt sein. Im nächsten Abschnitt nehmen wir deshalb Fixeffekte und Kontrollvariablen in das Regressionsmodell auf.
+
+## Exercise 3.3 -- Fixeffekte und Kontrollvariablen
+
+Im letzten Abschnitt haben wir durch die Nutzung clusterrobuster Standardfehler verlässlichere Standardfehler erhalten, die geschätzten Koeffizienten blieben jedoch unverändert. In diesem Abschnitt lassen wir weitere Einflussgrößen in Form von Fixeffekten und Kontrollvariablen in die Regression einfließen, die den Koeffizienten verändern können. Durch die Einbeziehung dieser Kontrollmechanismen, die eine Vielzahl möglicher Einflussfaktoren berücksichtigen, können wir anschließend eine erste Einschätzung eines bereinigten Zusammenhangs zwischen der Zahl der Banken und den lokalen Flächenpreisen treffen.
+
+Von Unterspezifikation spricht man, wenn ein Modell eine für die abhängige Variable relevante Größe außen vor lässt. Korreliert diese zudem mit den enthaltenen Regressoren, erfassen die geschätzten Koeffizienten teilweise auch ihren Einfluss und weichen dadurch systematisch von ihren tatsächlichen Werten ab. Diese Verzerrung bezeichnet man als *Omitted Variable Bias*. (vgl. Wooldridge, 2013, S. 88–90)
+
+Nach Stock & Watson (2020, S. 367) können Fixeffekte dieses Problem für zeitlich konstante Einflussfaktoren beheben, ebenso wie die Aufnahme von Kontrollvariablen im Rahmen einer multiplen linearen Regression (vgl. Stock & Watson, 2020, S. 211–217).
+
+### Fixeffekte
+
+Fixeffekte ermöglichen es, sämtliche zeitkonstanten Eigenschaften einer Beobachtungseinheit zu berücksichtigen, auch wenn dazu keine Daten vorliegen. Bei Städten betrifft dies beispielsweise die geografische Lage (vgl. Wooldridge, 2013, S. 460). Fixeffekte eignen sich auch für Daten ohne Zeitbezug, sofern sich die Beobachtungen zu Gruppen bündeln lassen. Die Schätzung nutzt dann ausschließlich die Abweichungen zwischen den Mitgliedern derselben Gruppe (vgl. Wooldridge, 2013, S. 499).
+
+Wir nutzen Fixeffekte auf der Ebene der einzelnen Bundesstaaten für das Jahr 1920, also nicht über mehrere Zeiträume hinweg. Die benötigte Variation stammt daher aus den Unterschieden zwischen den einzelnen Countys eines Bundesstaates. Fixeffekte auf County-Ebene sind nach dieser Logik mit diesen Daten hingegen nicht möglich, da innerhalb eines Countys keine Variation vorhanden ist. Dies wäre nur möglich, wenn, wie soeben dargelegt, Beobachtungen auf County-Ebene zu mehreren Zeitpunkten vorlägen.
+
+Explizit nennen die Autoren als Unterschied zwischen den Bundesstaaten die jeweiligen regulatorischen Vorschriften. So unterscheiden sie in manchen ihrer Analysen beispielsweise zwischen Bundesstaaten, in denen Banken laut Gesetz Zweigstellen eröffnen dürfen, und solchen, in denen ihnen dies untersagt ist, oder nutzen Unterschiede in der Einlagensicherung. (vgl. Rajan & Ramcharan, 2015)
+
+Mathematisch ergibt sich damit zunächst folgende Regressionsgleichung:
+
+$$
+\log(\text{Preis pro Acre}_i) = \beta_1 \cdot \log(\text{Banken}_i) + \alpha_s + \varepsilon_i \quad \text{(1.1)}
+$$
+
+Gegenüber Gleichung (1) kommt neu hinzu:
+
+* $\alpha_s$: Fixeffekt des Bundesstaates $s$, in dem County $i$ liegt (`state`). Er kontrolliert für unbeobachtete, bundesstaatenspezifische Eigenschaften, die für alle Countys eines Bundesstaates gleich sind.
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` und weisen Sie ihm die Bezeichnung `data_master` zu.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+**Aufgabe:** Führen Sie eine Regression mit `price_per_acre_1920_log` als abhängiger Variable und `num_banks_1920_log` als unabhängiger Variable durch. Nutzen Sie hierzu die `feols()`-Funktion. Fügen Sie zusätzlich die Variable `state` als Fixeffekte hinzu und speichern Sie das Modell unter der Variable `m_3_3` ab. Die Standardfehler werden wie in `m_3_2` auf Ebene der Bundesstaaten geclustert. Der gegebene Code stellt das Modell anschließend neben den bisherigen Modellen in Tabelle 1.1 dar.
+```{r}
+#< fill_in
+m_3_3 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log | ___,
+  data = data_master,
+  cluster = ~ state
+)
+
+m_3_1 <- feols(price_per_acre_1920_log ~ num_banks_1920_log, data = data_master |> filter(!is.na(state)))
+
+m_3_2 <- feols(price_per_acre_1920_log ~ num_banks_1920_log, data = data_master, cluster = ~ state)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_3_1,
+    "(2)\nLog-Preis pro Acre, 1920" = m_3_2,
+    "(3)\nLog-Preis pro Acre, 1920" = m_3_3
+  ),
+  coef_map = c("num_banks_1920_log" = "Log-Anzahl der Banken, 1920"),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920", ~"(3)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Nein",                           "Nein",                           "Nein",
+    "Fixeffekte",                   "Nein",                           "Nein",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Nein",                           "Bundesstaat",                    "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung; Spalte (3) in Anlehnung an Rajan & Ramcharan, 2015, S. 1454",
+  output = "gt",
+  title = "Tabelle 1.1"
+)
+#>
+
+m_3_3 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+m_3_1 <- feols(price_per_acre_1920_log ~ num_banks_1920_log, data = data_master |> filter(!is.na(state)))
+
+m_3_2 <- feols(price_per_acre_1920_log ~ num_banks_1920_log, data = data_master, cluster = ~ state)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_3_1,
+    "(2)\nLog-Preis pro Acre, 1920" = m_3_2,
+    "(3)\nLog-Preis pro Acre, 1920" = m_3_3
+  ),
+  coef_map = c("num_banks_1920_log" = "Log-Anzahl der Banken, 1920"),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920", ~"(3)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Nein",                           "Nein",                           "Nein",
+    "Fixeffekte",                   "Nein",                           "Nein",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Nein",                           "Bundesstaat",                    "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung; Spalte (3) in Anlehnung an Rajan & Ramcharan, 2015, S. 1454",
+  output = "gt",
+  title = "Tabelle 1.1"
+)
+```
+Mit der Regression `m_3_3` erhalten wir zum ersten Mal eine Spezifikation, die der Spezifikation der Autoren entspricht. Der Koeffizient für die Log-Anzahl der Banken ist mit 0,603 positiv und signifikant und fällt damit etwas kleiner aus als in den beiden Vormodellen mit 0,686. Sein Standardfehler ist kleiner als in `m_3_2`, aber immer noch größer als in `m_3_1` mit den nicht clusterrobusten Standardfehlern.
+
+Dass der Koeffizient durch die Fixeffekte kleiner ausfällt, passt zu der Überlegung, dass das Modell ohne Fixeffekte einem *Omitted Variable Bias* unterliegt. Ein Teil des zuvor geschätzten Zusammenhangs dürfte auf Unterschiede zwischen den Bundesstaaten zurückgehen.
+
+### Kontrollvariablen
+
+Bevor wir eine weitere Erweiterung unseres Regressionsmodells vornehmen, wollen wir uns jedoch einmal anschauen, wie stark sich die Countys sowohl über die gesamten USA hinweg als auch innerhalb der einzelnen Bundesstaaten unterscheiden. Hierfür wählen wir die beiden Variablen `win_manuf_share`, welche den Anteil des verarbeitenden Gewerbes angibt, und `win_urban_pop_log`, die die logarithmierte städtische Bevölkerung eines Countys angibt. Beide Werte sind winsorisiert. Die Wahl dieser beiden Variablen ist darin begründet, dass sie besonders anschaulich Unterschiede zwischen Countys, speziell zwischen eher ländlich und urban geprägten Countys, zeigen. Um die Unterschiede innerhalb eines Bundesstaates darzustellen, nutzen wir mit Texas einen Bundesstaat mit besonders vielen Countys. Wir wählen ihn über die Variable `state` aus, die jeden Bundesstaat als numerischen Code enthält. Texas trägt darin den Code 48.
+
+**Aufgabe:** Führen Sie den gegebenen Code aus, um für beide Variablen jeweils die Anzahl der Beobachtungen, den Mittelwert, die Standardabweichung sowie das Minimum und das Maximum darzustellen, getrennt für die gesamten USA und für Texas, und zwar in einer gemeinsamen Tabelle. Die Funktion `datasummary()` erstellt die entsprechende Tabelle für Sie.
+```{r}
+#< task
+datasummary(
+  # Links der Tilde stehen die Zeilen (Region und Variablen), rechts die Spalten (Kennzahlen)
+  Region * (
+    (`Anteil verarbeitendes Gewerbe` = win_manuf_share) +
+      (`Log-Bevölkerung, städtisch` = win_urban_pop_log)
+  ) ~
+    (Beobachtungen = N) + (Mittelwert = Mean) + (Standardabweichung = SD) +
+    (Minimum = Min) + (Maximum = Max),
+  # Alle Countys und die Countys aus Texas untereinander zu einem Datensatz verbinden
+  data = bind_rows(
+    # mutate() ergänzt die Spalte Region, die beide Gruppen kennzeichnet
+    data_master |> mutate(Region = "Gesamte USA"),
+    data_master |> filter(state == 48) |> mutate(Region = "Texas")
+  # Countys mit fehlenden Werten in den beiden Variablen entfernen
+  ) |> drop_na(win_manuf_share, win_urban_pop_log),
+  fmt = 2,
+  notes = c(
+  "Quelle (Gesamte USA): Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1453",
+  "Quelle (Texas): Eigene Darstellung"
+),
+  output = "gt",
+  title = "Tabelle 2"
+)
+
+#>
+```
+Tabelle 2 zeigt für den Anteil des verarbeitenden Gewerbes sowohl in den gesamten USA als auch in Texas Werte in nahezu der gesamten möglichen Spannweite. Der Mittelwert liegt in den gesamten USA bei 39 % und in Texas bei 26 %, wobei die Werte in beiden Fällen erheblich um diesen Mittelwert schwanken. Die logarithmierte städtische Bevölkerung weist in beiden Fällen ebenfalls eher große Unterschiede zwischen Minimum und Maximum auf. Insgesamt zeigt sich, dass sich die Countys in den gesamten USA, aber auch beispielhaft im Bundesstaat Texas, stark hinsichtlich ihrer Wirtschaftsstruktur und der Größe ihrer urbanisierten Bevölkerung unterscheiden.
+
+Da diese Unterschiede nicht nur zwischen den Bundesstaaten, sondern auch zwischen den Countys innerhalb eines Bundesstaates bestehen, erfassen die Fixeffekte der Bundesstaaten sie nicht. Wir berücksichtigen sie daher über Kontrollvariablen.
+
+Rajan & Ramcharan nehmen in einem weiteren Schritt neben den soeben betrachteten Variablen weitere Einflussfaktoren, die die Flächenpreise in einem County beeinflussen könnten, als Kontrollvariablen in ihr Modell auf.
+
+Die Regressionsgleichung wird damit um die von Rajan & Ramcharan ausgewählten Kontrollvariablen erweitert:
+
+$$
+\log(\text{Preis pro Acre}_i) = \beta_1 \cdot \log(\text{Banken}_i) + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(1.2)}
+$$
+
+Gegenüber Gleichung (1.1) kommt neu hinzu:
+
+* $\mathbf{X}_i$: Vektor der Kontrollvariablen der Autoren aus den Bereichen Klima, Geografie, Demografie und Wirtschaft.
+* $\boldsymbol{\gamma}$: Vektor der zugehörigen Koeffizienten.
+
+Kontrollvariablen $\mathbf{X}_i$:
+
+* Klima
+  * `win_totrain_anave`: durchschnittlicher Niederschlag im County
+  * `win_totrain_anstd`: Standardabweichung des Niederschlags im County
+* Geografie
+  * `win_county_area_log`: Fläche des Countys in Quadratmeilen, log
+  * `win_dis_mis_km_avg_log`: Entfernung zum Mississippi in km, log
+  * `win_dis_atl_km_avg_log`: Entfernung zum Atlantik in km, log
+  * `win_dis_grl_km_avg_log`: Entfernung zu den Großen Seen in km, log
+  * `win_dis_pac_km_avg_log`: Entfernung zum Pazifik in km, log
+* Demografie
+  * `win_ngp_log`: schwarze Bevölkerung, log
+  * `win_urban_pop_log`: Stadtbevölkerung, log
+  * `win_illiterate_pop_log`: Analphabeten, log
+  * `win_pop_5_17_log`: Bevölkerung 5–17 Jahre, log
+  * `win_total_pop_log`: Gesamtbevölkerung, log
+* Wirtschaft
+  * `win_manuf_share`: Anteil des verarbeitenden Gewerbes an der Wertschöpfung im County
+  * `win_crop_value_per_acre`: durchschnittlicher Erntewert pro Acre in Dollar
+
+**Aufgabe:** Der gegebene Code erweitert das Modell `m_3_3` um die oben aufgeführten Kontrollvariablen aus den Bereichen Klima, Geografie, Demografie und Wirtschaft und speichert das Ergebnis in `m_3_4`. Fixeffekte und clusterrobuste Standardfehler bleiben unverändert. Anschließend ergänzt der Code die bestehende Tabelle um das neue Modell. Führen Sie den Code aus.
+```{r}
+#< task
+m_3_4 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share + win_crop_value_per_acre | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_3_1,
+    "(2)\nLog-Preis pro Acre, 1920" = m_3_2,
+    "(3)\nLog-Preis pro Acre, 1920" = m_3_3,
+    "(4)\nLog-Preis pro Acre, 1920" = m_3_4
+  ),
+  coef_map = c(
+    "num_banks_1920_log"       = "Log-Anzahl der Banken, 1920",
+    "win_totrain_anave"      = "Durchschnittlicher Niederschlag",
+    "win_totrain_anstd"      = "Niederschlag, Standardabweichung",
+    "win_county_area_log"    = "Log-Fläche",
+    "win_dis_mis_km_avg_log" = "Log-Distanz zum Mississippi",
+    "win_dis_atl_km_avg_log" = "Log-Distanz zum Atlantik",
+    "win_dis_grl_km_avg_log" = "Log-Distanz zu den Großen Seen",
+    "win_dis_pac_km_avg_log" = "Log-Distanz zum Pazifik",
+    "win_ngp_log"            = "Log-Bevölkerung, schwarz",
+    "win_urban_pop_log"            = "Log-Bevölkerung, städtisch",
+    "win_illiterate_pop_log"          = "Log-Bevölkerung, analphabetisch",
+    "win_pop_5_17_log"          = "Log-Bevölkerung, 5–17 Jahre",
+    "win_total_pop_log"          = "Log-Gesamtbevölkerung",
+    "win_manuf_share"        = "Anteil verarbeitendes Gewerbe",
+    "win_crop_value_per_acre"     = "Erntewert pro Acre"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920", ~"(3)\nLog-Preis pro Acre, 1920", ~"(4)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Nein",                           "Nein",                           "Nein",                           "Ja",
+    "Fixeffekte",                   "Nein",                           "Nein",                           "Bundesstaat",                    "Bundesstaat",
+    "Geclusterte Standardfehler",   "Nein",                           "Bundesstaat",                    "Bundesstaat",                    "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung; Spalten (3) und (4) in Anlehnung an Rajan & Ramcharan, 2015, S. 1454",
+  output = "gt",
+  title = "Tabelle 1.2"
+)
+#>
+```
+Die erweiterte Regression `m_3_4` mit ihren Kontrollvariablen weist erneut einen positiven und signifikanten Koeffizienten für die Zahl der Banken auf. Mit 0,234 fällt der Koeffizient noch einmal kleiner aus, ist im Vergleich zu allen anderen Modellen mit Abstand am kleinsten und beträgt weniger als die Hälfte des Werts aus dem Vormodell `m_3_3` mit 0,603.
+
+#< quiz "3_3_Kontrollvariablen"
+question: In Gleichung (1.2) haben wir eine Vielzahl an Kontrollvariablen aufgenommen. Wie würden Sie den geschätzten Koeffizienten der Banken im Vergleich zum Gesamteinfluss der Kreditverfügbarkeit einordnen?
+sc:
+- Der Koeffizient überschätzt den Gesamteinfluss eher.
+- Der Koeffizient unterschätzt den Gesamteinfluss eher. *
+- Der Koeffizient bildet den Gesamteinfluss unverzerrt ab.
+success: Richtig! Warum das so ist, erläutert der folgende Abschnitt.
+failure: Noch nicht ganz. Überlegen Sie, ob einige der Kontrollvariablen, etwa der Erntewert pro Acre, selbst von der Kreditverfügbarkeit abhängen könnten.
+#>
+
+Der Rückgang des Koeffizienten lässt sich jedoch nicht allein als Korrektur eines *Omitted Variable Bias* deuten. Nach Einschätzung der Autoren korrigiert ihr Modell vermutlich zu stark, weil nicht alle Kontrollvariablen unabhängig von der Kreditverfügbarkeit sind. Während etwa der Niederschlag davon unberührt bleibt, kann der Erntewert steigen, wenn Landwirte Düngemittel über Kredite finanzieren können. Die Regression dient den Autoren daher in erster Linie als Test, ob die Bankenzahl neben den gängigen Bestimmungsgrößen der Flächenpreise eine eigenständige Rolle spielt. Die Gesamtwirkung der Kreditverfügbarkeit bildet der Koeffizient dagegen vermutlich nicht ab, da ein Teil davon bereits über die Kontrollvariablen wirkt. (vgl. Rajan & Ramcharan, 2015)
+
+Die Autoren führen in diesem Kontext drei weitere Regressionen in leicht abgewandelter Form durch. Ein Modell beschränkt sich bei der Wahl seiner Daten auf Countys, deren Wirtschaftsleistung nicht zu sehr im verarbeitenden Gewerbe verankert ist. Zwei weitere Regressionen ersetzen die Zahl der Banken durch die Zahl der Banken je Fläche bzw. je Einwohner. Keine dieser Regressionen führt zu Ergebnissen, die inhaltlich nennenswert von der Basisschätzung abweichen. (vgl. Rajan & Ramcharan, 2015)
+
+Als weitere mögliche Quelle eines *Omitted Variable Bias* nennen die Autoren unbeobachtete Eigenschaften eines Countys wie die Bodenfruchtbarkeit. Ein fruchtbarer Boden könnte die Flächenpreise erhöhen und zugleich den Wohlstand im County und damit auch die Zahl der Banken steigern. Um solche Eigenschaften zu kontrollieren, nutzen sie Daten der Countys aus den Jahren 1900, 1910 und 1920, mit denen sich zeitlich konstante Eigenschaften der Countys herausrechnen lassen. Auch dann hängt die Zahl der Banken positiv und signifikant mit den Flächenpreisen zusammen. Als Beleg für einen Einfluss der Kreditverfügbarkeit reicht den Autoren dieses Ergebnis jedoch nicht aus, da ebenso steigende Flächenpreise zusätzliche Banken in ein County gezogen haben könnten. (vgl. Rajan & Ramcharan, 2015)
+
+**Zusammenfassung**
+
+Innerhalb dieses Abschnitts haben wir das Regressionsmodell methodisch erweitert, um mittels Fixeffekten und Kontrollvariablen weitere Einflüsse in das Modell einfließen zu lassen und einem *Omitted Variable Bias* vorzubeugen. Zugleich bildet dieses Modell die Basisspezifikation der Autoren für die folgenden Regressionen, die standardmäßig auf clusterrobusten Standardfehlern, Fixeffekten und weitgehend diesen Kontrollvariablen beruhen. Die kritische Analyse der Autoren hat gezeigt, dass auch diese Regression weiterhin Mängeln und Einschränkungen bezüglich der Interpretierbarkeit ihrer Ergebnisse unterliegt. Die von den Autoren durchgeführte Validierung stützt jedoch die Grundaussage einer positiven Assoziation zwischen der Zahl der Banken in einem County und den Flächenpreisen.
+
+Im nächsten Abschnitt erweitern wir die genutzte Datengrundlage um die Zahl der Banken aus dem Jahr 1910, also aus der Zeit vor dem Preisboom, da die Autoren für die Zeit danach die Möglichkeit einer gezielten Ansiedlung von Banken in Countys mit steigenden Flächenpreisen in Betracht ziehen.
+
+## Exercise 3.4 -- Instrumentalvariablenschätzung
+
+Im letzten Abschnitt haben wir den Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen unter Berücksichtigung zahlreicher Einflussfaktoren gezeigt. In diesem Abschnitt beschäftigen wir uns mit der von den Autoren in Betracht gezogenen Möglichkeit, dass sich Banken gezielt dort niedergelassen haben, wo die Flächenpreise anstiegen. Dann wären die steigenden Preise die Ursache für die höhere Kreditverfügbarkeit und nicht deren Folge (vgl. Rajan & Ramcharan, 2015). Wie die Autoren nutzen wir daher die Zahl der Banken im Jahr 1910, um der Möglichkeit dieser selektiven Bankenansiedlung zu begegnen. In einem ersten Schritt prüfen wir, ob auch diese Variable die Flächenpreise 1920 erklären kann. Anschließend untersuchen wir die Voraussetzungen für eine Instrumentalvariablenschätzung und führen diese durch, um den Bedenken Rechnung zu tragen.
+
+Rajan & Ramcharan stellen für die Jahre vor 1920 einen starken Anstieg der Zahl der Banken in den USA fest. Gab es 1914 noch etwa 22.000 Banken (eigene Berechnungen; vgl. White, 1982), waren es 1920 bereits fast 29.000 (vgl. Board of Governors of the Federal Reserve System, 1937, S. 906, Tabelle 11).
+
+Für den ersten Schritt greifen wir auf die Regression aus Gleichung (1.2) zurück und ersetzen dort die Bankenzahl von 1920 durch die von 1910. Die Autoren begründen dies damit, dass dieser Wert aus der Zeit vor dem kriegsbedingten Preisboom stammt (vgl. Rajan & Ramcharan, 2015). Um die Ergebnisse der Autoren zu replizieren, verzichten wir dabei auf den Erntewert pro Acre.
+
+$$
+\log(\text{Preis pro Acre}_i) = \beta_1 \cdot \log(\text{Banken}_i^{1910}) + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(2)}
+$$
+
+Gegenüber Gleichung (1.2) ändert sich:
+
+* $\log(\text{Banken}_i^{1910})$: Log-Anzahl der Banken im County $i$, 1910 (`num_banks_1910_log`). Sie ersetzt die Bankenzahl von 1920.
+* $\mathbf{X}_i$: Kontrollvariablen aus Gleichung (1.2), jedoch ohne den Erntewert pro Acre (`win_crop_value_per_acre`).
+
+Um eine äquivalente Datengrundlage zum Hauptartikel zu erhalten, schränken wir die Daten für diese Regression (`sample_ex3_4 == 1`) entsprechend ein.
+
+**Aufgabe:** Laden Sie `County_Master.rds` erneut in die Variable `data_master`.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+**Aufgabe:** Führen Sie eine Regression durch, die der Regression aus Gleichung (1.2) entspricht. Lediglich die Kontrollvariable `win_crop_value_per_acre` übernehmen Sie nicht. Nutzen Sie als zentrale unabhängige Variable jedoch die Zahl der Banken im Jahr 1910. Fügen Sie dazu `num_banks_1910_log` in den gegebenen Code ein und setzen Sie `data_master` als zugrunde liegenden Datensatz ein. Der Code für die Darstellung des Modells ist bereits gegeben.
+```{r}
+#< fill_in
+m_3_5 <- feols(
+  price_per_acre_1920_log ~ ___ +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = ___ |> filter(sample_ex3_4 == 1),
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nLog-Preis pro Acre, 1920" = m_3_5),
+  coef_map = c(
+    "num_banks_1910_log"     = "Log-Anzahl der Banken, 1910"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1456",
+  output = "gt",
+  title = "Tabelle 3"
+)
+#>
+
+m_3_5 <- feols(
+  price_per_acre_1920_log ~ num_banks_1910_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master |> filter(sample_ex3_4 == 1),
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nLog-Preis pro Acre, 1920" = m_3_5),
+  coef_map = c(
+    "num_banks_1910_log"     = "Log-Anzahl der Banken, 1910"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1456",
+  output = "gt",
+  title = "Tabelle 3"
+)
+
+```
+Der Koeffizient für die Log-Anzahl der Banken 1910 ist mit 0,276 positiv und signifikant. Countys, in denen bereits 1910 mehr Banken tätig waren, wiesen somit auch zehn Jahre später im Schnitt höhere Flächenpreise auf. Obwohl das Modell auf einer anderen Stichprobe beruht und den Erntewert pro Acre nicht enthält, fällt der Koeffizient damit in etwa gleich groß aus wie der für die Zahl der Banken im Jahr 1920 aus dem Modell (4) in Tabelle 1.2 mit 0,234.
+
+### Die Instrumentalvariablenschätzung
+
+Die Regression `m_3_5` betrachtet jedoch nur die Zahl der Banken im Jahr 1910, die nicht im Fokus unseres primären Interesses steht. Uns interessiert vielmehr die Zahl der Banken im Jahr 1920, also zum Höhepunkt des Booms. Um einen Koeffizienten für diese Größe zu erhalten, der nicht durch eine Ansiedlung von Banken während des Booms verzerrt ist, nutzen wir nun das Verfahren der Instrumentalvariablenschätzung.
+
+Die entsprechende Instrumentalvariablenschätzung entspricht folgender Form:
+
+$$
+\log(\text{Preis pro Acre}_i) = \beta_1 \cdot \widehat{\log(\text{Banken}_i^{1920})} + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(2.1)}
+$$
+
+Gegenüber Gleichung (2) ändert sich:
+
+* $\widehat{\log(\text{Banken}_i^{1920})}$: vorhergesagte Log-Anzahl der Banken im County $i$, 1920 (`fit_num_banks_1920_log`). Wir erhalten sie, indem wir die Log-Anzahl der Banken 1920 (`num_banks_1920_log`) auf die Log-Anzahl der Banken 1910 (`num_banks_1910_log`) sowie die Kontrollvariablen und Fixeffekte regressieren (sogenannte erste Stufe) und die vorhergesagten Werte dieser Regression verwenden. Die Log-Anzahl der Banken 1910 (`num_banks_1910_log`) dient dabei als Instrument für die Log-Anzahl der Banken 1920 (`num_banks_1920_log`). Das genaue Vorgehen erläutern wir im weiteren Verlauf dieses Abschnitts. Die vorhergesagte Bankenzahl ersetzt die Bankenzahl von 1910.
+
+$\mathbf{X}_i$, $\alpha_s$ und $\varepsilon_i$ bleiben wie in Gleichung (2).
+
+Das Verfahren der Instrumentalvariablenschätzung geht im Kern von dem Problem aus, dass die erklärende Variable mit dem Fehlerterm korreliert ist (vgl. Wooldridge, 2013, S. 513–514). In unserem Kontext gehen wir somit von einem Zusammenhang zwischen $\varepsilon_i$ und $\log(\text{Banken}_i^{1920})$ aus. Diese Korrelation macht $\log(\text{Banken}_i^{1920})$ nach der Definition von Wooldridge (2013, S. 87) zu einer endogenen Variable.
+
+Unser Instrument, die Zahl der Banken im Jahr 1910, muss nach Stock & Watson (2020, S. 441) zwei Bedingungen erfüllen, um einen konsistenten Schätzer zu liefern.
+
+Die erste Bedingung der Relevanz verlangt, dass das Instrument mit der endogenen Variable eine Korrelation aufweist (vgl. Wooldridge, 2013, S. 514). In unserem Kontext verlangt die Relevanzbedingung somit eine Korrelation zwischen der Zahl der Banken im Jahr 1910 $\log(\text{Banken}_i^{1910})$ und der Zahl der Banken im Jahr 1920 $\log(\text{Banken}_i^{1920})$.
+
+**Aufgabe:** Prüfen Sie die Relevanzbedingung. Regressieren Sie dazu die Bankenzahl von 1920 `num_banks_1920_log` auf die Bankenzahl von 1910 `num_banks_1910_log`. Kontrollvariablen, Fixeffekte, Stichprobe und clusterrobuste Standardfehler entsprechen `m_3_5`. Speichern Sie das Modell unter `first_stage` und lassen Sie sich die Ergebnisse mit `summary()` ausgeben.
+```{r}
+#< fill_in
+first_stage <- feols(
+  ___ ~ ___ +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master |> filter(sample_ex3_4 == 1),
+  cluster = ~ state
+)
+
+summary(first_stage)
+
+#>
+
+first_stage <- feols(
+  num_banks_1920_log ~ num_banks_1910_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master |> filter(sample_ex3_4 == 1),
+  cluster = ~ state
+)
+
+summary(first_stage)
+
+```
+
+Nach einer Faustregel von Stock & Watson (2020, S. 446) gilt ein Instrument bei nur einem endogenen Regressor als ausreichend stark, wenn die F-Statistik der ersten Stufe den Wert 10 übersteigt. Da die geplante Instrumentalvariablenschätzung nur ein Instrument verwendet, lässt sich die t-Statistik des Instrumentenkoeffizienten quadrieren, um die F-Statistik der ersten Stufe zu erhalten (vgl. Stock & Watson, 2020, S. 452):
+
+$$
+F = t^2
+$$
+
+#< quiz "3_4_Relevanz"
+question: Berechnen Sie aus der Ausgabe die F-Statistik der ersten Stufe. Wie hoch ist sie, und erfüllt die Bankenzahl von 1910 damit die Relevanzbedingung?
+sc:
+- 18,24, die Relevanzbedingung ist erfüllt.
+- 332,7, die Relevanzbedingung ist erfüllt. *
+- 4,27, die Relevanzbedingung ist nicht erfüllt.
+success: Richtig! Die Bankenzahl von 1910 hängt eng mit der Bankenzahl von 1920 zusammen. Die Relevanz des Instruments ist somit gegeben.
+failure: Noch nicht ganz. Quadrieren Sie den t-Wert der Bankenzahl von 1910.
+#>
+
+Der t-Wert der Bankenzahl von 1910 beträgt 18,24. Daraus ergibt sich folgende F-Statistik:
+
+$$
+F = t^2 \approx 18{,}24^2 \approx 332{,}7
+$$
+
+Die F-Statistik liegt deutlich über dem Schwellenwert von 10. Die Bankenzahl von 1910 erfüllt damit die Relevanzbedingung.
+
+Die zweite Voraussetzung, die sogenannte Exogenitätsbedingung, verlangt, dass das Instrument nicht mit dem Fehlerterm der eigentlichen Regression korreliert ist (vgl. Stock & Watson, 2020, S. 441). Da der Fehlerterm aber unbeobachtbar ist, lässt sich die Bedingung nicht direkt mit den Daten überprüfen und erfordert daher eine inhaltliche Begründung (vgl. Wooldridge, 2013, S. 514). Rajan & Ramcharan stützen die Wahl der Bankenzahl von 1910 darauf, dass die Werte aus der Zeit vor dem durch den Ersten Weltkrieg ausgelösten Anstieg der Flächenpreise stammen. Die Exogenitätsbedingung begründen die Autoren damit ausschließlich zeitlich.
+
+Kritisch anzumerken ist zur Exogenität jedoch, dass die Zahl der Banken bereits von 1900 bis 1910 anstieg (vgl. Rajan & Ramcharan, 2015, S. 1449, Tabelle 2A). Banken könnten sich also bereits vor 1910 aufgrund der wirtschaftlichen Situation in einem County angesiedelt haben. Unser Instrument `num_banks_1910_log` ist somit vor allem gegenüber dem allgemeinen Boom exogen, der mit dem Ersten Weltkrieg einhergeht. Diese Einschränkung gilt es bei der Beurteilung der Aussagekraft des Verfahrens zu berücksichtigen. Da die Autoren die Ergebnisse ihrer Instrumentalvariablenschätzung ohnehin zurückhaltend interpretieren, stellt sie allerdings kein grundlegendes Problem dar.
+
+Nach Betrachtung beider Punkte können wir die Instrumentalvariablenschätzung somit analog zum Hauptartikel durchführen.
+
+#< info "Instrumentalvariablenschätzung mit feols()"
+
+Mit der bereits bekannten Funktion `feols()` können Sie auch eine Instrumentalvariablenschätzung durchführen. Dazu erweitern Sie die Formel um einen dritten Teil, der durch einen weiteren senkrechten Strich `|` abgetrennt wird. Im ersten Teil stehen wie gewohnt die abhängige Variable und die Kontrollvariablen, im zweiten Teil die Fixeffekte. Im dritten Teil steht links der Tilde `~` die endogene Variable und rechts davon das Instrument.
+
+```{r eval = FALSE}
+
+library(fixest)
+
+# Instrumentalvariablenschätzung mit Fixeffekten und geclusterten Standardfehlern
+iv_modell <- feols(
+  Abhängige_Variable ~ Kontrollvariablen | Fixeffekte | Endogene_Variable ~ Instrument,
+  data = datensatz,
+  cluster = ~ Cluster_Variable
+)
+
+```
+`feols()` schätzt beide Stufen in einem Schritt. In der Ausgabe erkennen Sie den Koeffizienten der instrumentierten Variable am Präfix `fit_`, im vorliegenden Fall also `fit_num_banks_1920_log`.
+
+Weitere Informationen über das fixest-Paket finden Sie unter: https://lrberge.github.io/fixest/ und https://cran.r-project.org/web/packages/fixest/vignettes/fixest_walkthrough.html. 
+
+#>
+
+**Aufgabe:** Schätzen Sie Gleichung (2.1) als Instrumentalvariablenschätzung, indem Sie die Log-Anzahl der Banken 1920 `num_banks_1920_log` durch die Log-Anzahl der Banken 1910 `num_banks_1910_log` instrumentieren. Ersetzen Sie dazu die Platzhalter `___` und speichern Sie das Modell unter `m_3_6`. Der gegebene Code stellt anschließend die Modelle `m_3_5` und `m_3_6` gemeinsam in einer Tabelle dar.
+```{r}
+#< fill_in
+
+m_3_6 <- feols(
+  price_per_acre_1920_log ~
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state |
+    ___ ~ ___,
+  data = data_master |> filter(sample_ex3_4 == 1),
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_3_5,
+    "(2)\nLog-Preis pro Acre, 1920" = m_3_6
+  ),
+  coef_map = c(
+    "num_banks_1910_log"     = "Log-Anzahl der Banken, 1910",
+    "fit_num_banks_1920_log" = "Log-Anzahl der Banken, 1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920",
+    "Schätzverfahren",              "OLS",                            "IV",
+    "Instrument",                   "–",                              "Banken, 1910",
+    "Kontrollvariablen",            "Ja",                             "Ja",
+    "Fixeffekte",                   "Bundesstaat",                    "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                    "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1456",
+  output = "gt",
+  title = "Tabelle 3.1"
+)
+
+#>
+
+m_3_6 <- feols(
+  price_per_acre_1920_log ~
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state |
+    num_banks_1920_log ~ num_banks_1910_log,
+  data = data_master |> filter(sample_ex3_4 == 1),
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_3_5,
+    "(2)\nLog-Preis pro Acre, 1920" = m_3_6
+  ),
+  coef_map = c(
+    "num_banks_1910_log"     = "Log-Anzahl der Banken, 1910",
+    "fit_num_banks_1920_log" = "Log-Anzahl der Banken, 1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920",
+    "Schätzverfahren",              "OLS",                            "IV",
+    "Instrument",                   "–",                              "Banken, 1910",
+    "Kontrollvariablen",            "Ja",                             "Ja",
+    "Fixeffekte",                   "Bundesstaat",                    "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                    "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1456",
+  output = "gt",
+  title = "Tabelle 3.1"
+)
+
+```
+
+#< award "Instrumentalvariablenschätzung"
+
+Glückwunsch! Sie können nun Instrumentalvariablenschätzungen durchführen, die Sie bei kausaler Inferenz und Endogenitätsproblemen unterstützen.
+
+#>
+
+Der Koeffizient von 0,586 für die Zahl der Banken ist positiv und signifikant. Auch das Modell (4) in Tabelle 1.2 lieferte Ergebnisse dieser Art, wenn auch der dortige Koeffizient deutlich kleiner ausfiel. Selbst unter Berücksichtigung der Einschränkung bei der Exogenität unseres Instruments `num_banks_1910_log` scheint somit ein robuster Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen für das Jahr 1920 zu bestehen, der sich nicht allein auf eine Ansiedlung von Banken während des Booms zurückführen lässt.
+
+**Zusammenfassung**
+
+In diesem Abschnitt haben wir zunächst gezeigt, dass bereits die Zahl der Banken im Jahr 1910 positiv mit den Flächenpreisen im Jahr 1920 zusammenhängt. Anschließend haben wir die Bedingungen für die Instrumentalvariablenschätzung kennengelernt und im Kontext unserer Fragestellung überprüft. Die anschließende Instrumentalvariablenschätzung konnte unter Berücksichtigung einer möglichen gezielten Bankenansiedlung während des Booms erneut einen positiv signifikanten Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen feststellen. Schlussendlich nehmen wir an, dass beide Faktoren robust zusammenhängen.
+
+Im nächsten Kapitel werden wir den zweiten Teil der eingangs dargelegten These prüfen, der besagt, dass die Zahl der Banken stellvertretend für Kreditverfügbarkeit steht. Zusammen mit dem nun etablierten Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen werden wir so die These von Kreditverfügbarkeit als Treiber von Vermögenspreisen beurteilen können.
+
+## Exercise 4 -- Regulierung als natürliches Experiment
+
+Dieses Kapitel konzentriert sich darauf, den zweiten Teil der eingangs dargelegten These zu prüfen, der besagt, dass die Zahl der Banken stellvertretend für Kreditverfügbarkeit steht. Ist dieser Zusammenhang etabliert, können wir die eigentliche Forschungsfrage beantworten, ob steigende Vermögenspreise auf eine erhöhte Verfügbarkeit von Krediten zurückgehen.
+
+Im Laufe des Kapitels bedienen wir uns unterschiedlicher Faktoren, die die Kreditvergabe hemmen. In Abschnitt 4.1 nutzen wir dazu die Grenzen der Bundesstaaten und die geografische Entfernung zwischen den Countys, in Abschnitt 4.2 die Grenzen der Federal-Reserve-Bezirke, die nur für einen Teil der Banken galten. Zeigt sich der erwartete hemmende Effekt empirisch und entspricht damit unseren theoretischen Überlegungen, deuten wir dies als Zeichen dafür, dass die Zahl der Banken stellvertretend für Kreditverfügbarkeit steht.
+
+## Exercise 4.1 -- Bundesstaatsgrenzen und geografische Distanzen als Hemmnis für Kreditverfügbarkeit
+
+Am Ende von Kapitel 3 konnten wir einen robusten Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen etablieren. In diesem Abschnitt versuchen wir erstmals zu klären, ob die Zahl der Banken ihrerseits für die Kreditverfügbarkeit steht. Dazu nutzen wir die Grenzen von Bundesstaaten in Kombination mit geografischer Entfernung, um zu untersuchen, ob sie die Kreditvergabe über Bundesstaatsgrenzen hinweg beeinträchtigen.
+
+Laut den Autoren untersagten die damalige Gesetzgebung und Regulierung den Banken, Zweigstellen außerhalb des Bundesstaates zu eröffnen, in dem sie ihren Sitz hatten. Darüber hinaus erschwerten zahlreiche rechtliche und bürokratische Hürden die Vergabe von Krediten über die Grenze eines Bundesstaates hinweg. Diese Hürden ermöglichen es, zwei Erklärungen voneinander abzugrenzen. Sollten unbeobachtete Faktoren wie die Bodenfruchtbarkeit den Zusammenhang zwischen der Bankenzahl und den Flächenpreisen primär erklären, würden sich Banken nur deshalb in einem County niederlassen, weil die dortigen Standortfaktoren dies begünstigen. Da sich die geografischen Merkmale beiderseits einer Bundesstaatsgrenze in der Regel ähneln, sollte die regulatorische Grenze dann für die Flächenpreise keine Rolle spielen. Für die Flächenpreise wäre es demnach unerheblich, ob die Nachbarbanken im selben Bundesstaat liegen oder nicht. (vgl. Rajan & Ramcharan, 2015)
+
+Steht die Bankenzahl dagegen für die Kreditverfügbarkeit, macht die Grenze einen Unterschied, denn Banken vergeben Kredite innerhalb ihres Bundesstaates leichter über eine County-Grenze als über eine Bundesstaatsgrenze. Nachbarbanken im eigenen Bundesstaat sollten die Flächenpreise daher spürbar stärker prägen als gleich weit entfernte Nachbarbanken jenseits der Grenze. Darüber hinaus erwarten die Autoren, dass die Bedeutung der Banken im eigenen Bundesstaat mit zunehmender Entfernung nachlässt, da Banken aus weit entfernten Countys kaum Käufer im betrachteten County finanziert haben dürften. (vgl. Rajan & Ramcharan, 2015)
+
+Ausgehend von der Regression aus Gleichung (1.2) nehmen wir dazu die durchschnittliche Log-Anzahl der Banken in den Nachbar-Countys in das Modell auf. Diese Nachbarbanken ordnen wir nach der Entfernung zwischen den Mittelpunkten der Countys zwei Distanzringen zu, einem von 0 bis 40 Meilen und einem von 40 bis 80 Meilen. Im inneren Ring unterscheiden wir zusätzlich, ob die Nachbar-Countys im gleichen oder in einem anderen Bundesstaat liegen. Im äußeren Ring berücksichtigen wir nur Nachbar-Countys im gleichen Bundesstaat.
+
+Die Regressionsgleichung wandelt sich damit in die folgende Form: 
+
+$$
+\begin{aligned}
+\log(\text{Preis pro Acre}_i) = {} & \beta_1 \cdot \log(\text{Banken}_i) +
+\beta_2 \cdot \overline{\log(\text{Banken})}_i^{\,\text{gleicher BS},\,0\text{–}40} +
+\beta_3 \cdot \overline{\log(\text{Banken})}_i^{\,\text{gleicher BS},\,40\text{–}80} \\
+& + \beta_4 \cdot \overline{\log(\text{Banken})}_i^{\,\text{anderer BS},\,0\text{–}40} +
+\mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i
+\end{aligned} \quad \text{(3)}
+$$
+
+Gegenüber Gleichung (1.2) kommen neu hinzu:
+
+* $\overline{\log(\text{Banken})}_i^{\,\text{gleicher BS},\,0\text{–}40}$: durchschnittliche Log-Anzahl der Banken in den Nachbar-Countys im **gleichen Bundesstaat**, deren Mittelpunkt **0 bis 40 Meilen** vom Mittelpunkt des Countys $i$ entfernt ist (`win_neigh_all_ws_40_log`).
+* $\overline{\log(\text{Banken})}_i^{\,\text{gleicher BS},\,40\text{–}80}$: dasselbe für Nachbar-Countys im **gleichen Bundesstaat** in **40 bis 80 Meilen** Entfernung (`win_neigh_all_ws_4080_log`).
+* $\overline{\log(\text{Banken})}_i^{\,\text{anderer BS},\,0\text{–}40}$: dasselbe für Nachbar-Countys in einem **anderen Bundesstaat** in **0 bis 40 Meilen** Entfernung (`win_neigh_all_os_40_log`).
+* $\beta_2, \beta_3, \beta_4$: Koeffizienten der Nachbarbank-Terme. Von besonderem Interesse ist der Vergleich von $\beta_2$ (gleicher Bundesstaat) und $\beta_4$ (anderer Bundesstaat) bei gleicher Entfernung.
+
+Der Querstrich steht für den Durchschnitt über die Nachbar-Countys, „BS“ für Bundesstaat. Alle übrigen Symbole bleiben wie in Gleichung (1.2).
+
+  
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` in die Variable `data_master`.
+```{r}
+
+#< task
+data_master <- read_rds("County_Master.rds")
+
+#>
+
+```
+
+Vor der Schätzung entfernen die Autoren stark industrialisierte Countys sowie Countys ohne nahegelegenen Nachbarn in einem anderen Bundesstaat. Zum einen schließen sie Countys aus, in denen das verarbeitende Gewerbe einen Wertschöpfungsanteil oberhalb des 95. Perzentils aufweist, da ihre Analyse auf den ländlichen Raum abzielt. Zum anderen behalten sie nur Countys, deren Mittelpunkt höchstens 80 Meilen vom Mittelpunkt des nächstgelegenen Countys in einem anderen Bundesstaat entfernt liegt (vgl. Rajan & Ramcharan, 2015). Den Schwellenwert der Autoren für das verarbeitende Gewerbe enthält die Variable `manuf_share_p95`, die Entfernung zum nächstgelegenen County in einem anderen Bundesstaat in Meilen die Variable `min_dist_neighbor_miles`.
+
+**Aufgabe:** Behalten Sie mit `filter()` nur Countys, deren nächstgelegenes County in einem anderen Bundesstaat höchstens 80 Meilen entfernt liegt. Setzen Sie dazu die Variable `min_dist_neighbor_miles` in den Platzhalter ein. Der gegebene Code entfernt zusätzlich alle Countys, deren Anteil des verarbeitenden Gewerbes `win_manuf_share` über dem 95. Perzentil `manuf_share_p95` liegt, und speichert das Ergebnis in `data_master_gefiltert`.
+```{r}
+
+#< fill_in 
+data_master_gefiltert <- data_master |>
+  filter(___ <= 80, win_manuf_share <= manuf_share_p95)
+#>
+
+data_master_gefiltert <- data_master |>
+  filter(min_dist_neighbor_miles <= 80, win_manuf_share <= manuf_share_p95)
+
+```
+
+Der Datensatz ist nun gefiltert und in einer neuen Variable abgespeichert. Fahren Sie mit der Regression fort.
+
+**Aufgabe:** Schätzen Sie Gleichung (3) und speichern Sie das Modell unter `m_4_1`. Ergänzen Sie dazu die Nachbarbanken im Umkreis von bis zu 40 Meilen im eigenen Bundesstaat (`win_neigh_all_ws_40_log`), die Nachbarbanken im eigenen Bundesstaat in 40 bis 80 Meilen Entfernung (`win_neigh_all_ws_4080_log`) sowie die Nachbarbanken im Umkreis von bis zu 40 Meilen außerhalb des Bundesstaates (`win_neigh_all_os_40_log`). Der gegebene Code stellt das Ergebnis anschließend in Tabelle 4 dar.
+```{r}
+#< fill_in 
+
+# Regression mit Nachbarbanken (40-Meilen-Ringe)
+
+m_4_1 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log + ___ + ___ + ___ +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share + win_crop_value_per_acre | state,
+  data = data_master_gefiltert,
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nLog-Preis pro Acre, 1920" = m_4_1),
+  coef_map = c(
+    "num_banks_1920_log"      = "Log-Anzahl der Banken, 1920",
+    "win_neigh_all_ws_40_log"   = "Log-Nachbarbanken: gleicher Bundesstaat, 0–40 Meilen",
+    "win_neigh_all_ws_4080_log" = "Log-Nachbarbanken: gleicher Bundesstaat, 40–80 Meilen",
+    "win_neigh_all_os_40_log"   = "Log-Nachbarbanken: anderer Bundesstaat, 0–40 Meilen"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1459",
+  output = "gt",
+  title = "Tabelle 4"
+)
+
+#>
+
+m_4_1 <- feols(
+  price_per_acre_1920_log ~ num_banks_1920_log + win_neigh_all_ws_40_log + win_neigh_all_ws_4080_log + win_neigh_all_os_40_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share + win_crop_value_per_acre | state,
+  data = data_master_gefiltert,
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nLog-Preis pro Acre, 1920" = m_4_1),
+  coef_map = c(
+    "num_banks_1920_log"      = "Log-Anzahl der Banken, 1920",
+    "win_neigh_all_ws_40_log"   = "Log-Nachbarbanken: gleicher Bundesstaat, 0–40 Meilen",
+    "win_neigh_all_ws_4080_log" = "Log-Nachbarbanken: gleicher Bundesstaat, 40–80 Meilen",
+    "win_neigh_all_os_40_log"   = "Log-Nachbarbanken: anderer Bundesstaat, 0–40 Meilen"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1459",
+  output = "gt",
+  title = "Tabelle 4"
+)
+
+```
+#< quiz "Staatsgrenzen_Kreditvergabe"
+question: Stützen die Ergebnisse in Tabelle 4 die Erwartung, dass Bundesstaatsgrenzen die Kreditvergabe erschweren?
+sc:
+- Ja, Nachbarbanken jenseits der Grenze hängen bei gleicher Entfernung deutlich schwächer mit den Flächenpreisen zusammen als Nachbarbanken im eigenen Bundesstaat. *
+- Nein, die Ergebnisse deuten eher auf Unterschiede in anderen Faktoren wie der Bodenqualität oder der lokalen Wirtschaft hin.
+- Nein, der Koeffizient für Nachbarbanken jenseits der Grenze ist nicht signifikant.
+success: Richtig! Bei gleicher Entfernung fällt der Koeffizient für Nachbarbanken im eigenen Bundesstaat mehr als viermal so groß aus.
+failure: Noch nicht ganz. Vergleichen Sie die Koeffizienten der beiden Distanzringe bis 40 Meilen.
+#>
+
+Tabelle 4 zeigt, dass neben den Banken im eigenen County auch die Nachbarbanken im Umkreis von bis zu 40 Meilen positiv mit den Flächenpreisen zusammenhängen. Der Koeffizient beträgt für die Banken im eigenen County 0,202, für Nachbarbanken im eigenen Bundesstaat 0,107 und für Nachbarbanken jenseits der Bundesstaatsgrenze 0,023. Alle drei Koeffizienten sind auf dem 1-%-Niveau signifikant. Bei gleicher Entfernung fällt der Koeffizient für Nachbarbanken im eigenen Bundesstaat damit mehr als viermal so groß aus. Für Nachbarbanken im eigenen Bundesstaat in 40 bis 80 Meilen Entfernung sinkt der Koeffizient auf 0,013 und ist nicht mehr signifikant, was für die These von geografischer Distanz als Hemmfaktor für die Kreditvergabe spricht.
+
+Die Autoren führen weitere Regressionen dieser Art mit abweichenden Distanzringen und Stichproben durch. Das Muster aus Tabelle 4 bleibt auch bei einer anderen Einteilung der Distanzen im Wesentlichen erhalten. (vgl. Rajan & Ramcharan, 2015)
+
+**Zusammenfassung**
+
+In diesem Abschnitt haben wir untersucht, inwieweit geografische Distanzen und Bundesstaatsgrenzen den Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen beeinflussen. Die Analyse zeigte, dass auch Banken außerhalb des eigenen Countys mit den Flächenpreisen zusammenhängen. Größere Distanzen und Bundesstaatsgrenzen schwächen diesen Zusammenhang jedoch deutlich ab. Würden die Preisunterschiede nur auf Faktoren wie die Bodenqualität zurückgehen, sollten Nachbarbanken diesseits und jenseits der Grenze bei gleicher Entfernung in gleichem Maße mit den Flächenpreisen zusammenhängen. Die Ergebnisse stützen damit die These der Autoren, dass die Zahl der Banken für die Kreditverfügbarkeit in einem County steht.
+
+Ob weitere, nicht beobachtete Unterschiede zwischen den Bundesstaaten diese Ergebnisse verzerren, prüfen wir im nachfolgenden Abschnitt. Dazu nutzen wir die Grenzen der Bezirke des US-Zentralbanksystems, die teils innerhalb einzelner Bundesstaaten verlaufen und nur für einen Teil der Banken galten.
+
+## Exercise 4.2 -- Die Grenzen der Federal-Reserve-Bezirke
+
+Abschnitt 4.1 hat gezeigt, dass Nachbarbanken jenseits einer Bundesstaatsgrenze deutlich schwächer mit den Flächenpreisen zusammenhängen als Nachbarbanken im eigenen Bundesstaat. Bundesstaaten unterscheiden sich, wie die Autoren anmerken, jedoch nicht nur in ihrer Bankenregulierung, sondern möglicherweise auch in weiteren, nicht beobachteten regulatorischen und wirtschaftlichen Merkmalen. Ein Vergleich über Bundesstaatsgrenzen hinweg kann deshalb nicht vollständig ausschließen, dass solche Unterschiede die bisherigen Schätzungen verzerren (vgl. Rajan & Ramcharan, 2015). In diesem Abschnitt betrachten wir, wie das US-Zentralbanksystem für einen Teil der Banken regulatorische Grenzen schuf, die teils innerhalb einzelner Bundesstaaten verlaufen. Dem Vorgehen der Autoren folgend vergleichen wir dadurch Nachbarbanken desselben Bundesstaates, die in vergleichbarer Entfernung liegen und sich darin unterscheiden, ob eine solche Grenze zwischen ihnen und dem betrachteten County verläuft. 
+
+#< info "Federal-Reserve-Bezirke"
+
+Das Zentralbanksystem der USA (Federal Reserve System, kurz: Fed) gliedert sich in zwölf regionale Einheiten, die weitgehend eigenständig agieren. Wir bezeichnen sie im Folgenden als Fed-Bezirke.
+
+Diese regionalen Einheiten übernehmen unter anderem folgende Funktionen:
+
+  1. die Versorgung des Bezirks mit Bargeld
+  2. die Beobachtung der wirtschaftlichen Entwicklung im eigenen Bezirk sowie deren Dokumentation in regelmäßigen Berichten
+  3. die Regulierung von Kreditinstituten und weiteren Finanzintermediären
+  
+Die Angaben dieser Infobox stützen sich auf Miller & Genc (2002).
+
+#>
+
+Schauen Sie sich nun die geografische Aufteilung der USA in die unterschiedlichen Fed-Bezirke in Abbildung 6 an.
+
+<center>
+  <h5><strong>Abbildung 6</strong></h5>
+  <img src="figures/figure_6.png" alt="Fed-Bezirke" style="width: 80%; height: auto;">
+  <p><i>Quelle: Rajan & Ramcharan, 2012, o. S., Abb. 6</i></p>
+</center>
+
+Abbildung 6 zeigt, dass die USA insgesamt in zwölf solcher Bezirke eingeteilt sind, die typischerweise aus dem Territorium mehrerer Bundesstaaten bestehen. Die Grenzen der Fed-Bezirke verlaufen in den meisten Fällen entlang von Bundesstaatsgrenzen. Wie bereits angedeutet, verläuft eine Fed-Grenze jedoch mitten durch manche Bundesstaaten, etwa durch New Mexico.
+
+Für die weitere Analyse ist relevant, dass der Hauptartikel zwischen Banken mit Bundes- und Landeszulassung unterscheidet. Rajan & Ramcharan halten unter Berufung auf Bremer (1935, S. 97) fest, dass Banken mit Bundeszulassung Kredite der Art, wie wir sie untersuchen, nicht über die Grenzen ihres Fed-Bezirks hinweg vergeben durften. Banken mit Landeszulassung unterlagen dieser Einschränkung innerhalb ihres Bundesstaates hingegen nicht (vgl. Rajan & Ramcharan, 2015).
+
+#< quiz "Fed-Grenzen_Erwartungen"
+question: Welchen Zusammenhang zwischen den Flächenpreisen und Banken mit Landeszulassung in einem anderen Fed-Bezirk desselben Bundesstaates würden Sie erwarten?
+sc:
+- Kein Zusammenhang.
+- Positiver Zusammenhang. *
+- Negativer Zusammenhang.
+success: Exzellent, Ihre Antwort ist richtig! Für Banken mit Landeszulassung galt die Einschränkung an Fed-Grenzen nicht.
+failure: Versuchen Sie es noch einmal.
+#>
+
+Wenn die Zahl der Banken tatsächlich für Kreditverfügbarkeit steht, gehen die Autoren davon aus, dass Banken mit Bundeszulassung die Flächenpreise in einem County nicht beeinflussen sollten, wenn sie zwar im selben Bundesstaat, aber in einem anderen Fed-Bezirk liegen. Für Banken mit Landeszulassung, die nicht an Fed-Grenzen gebunden sind, erwarten sie hingegen keine Beeinträchtigung durch diese Grenzen. (vgl. Rajan & Ramcharan, 2015)
+
+Die daraus folgende Regressionsgleichung lautet: 
+
+$$
+\begin{aligned}
+\log(\text{Preis pro Acre}_i) = {} & \beta_1 \cdot \log(\text{Banken}^{\text{Bund}}_i) +
+\beta_2 \cdot \log(\text{Banken}^{\text{Land}}_i) \\
+& + \sum_{k} \delta_k \cdot \overline{\log(\text{Banken})}_i^{\,k} +
+\mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i
+\end{aligned} \quad \text{(3.1)}
+$$
+
+Gegenüber Gleichung (3) ändert sich:
+
+* $\log(\text{Banken}^{\text{Bund}}_i)$: Log-Anzahl der Banken mit Bundeszulassung im County $i$, 1920 (`num_banks_natl_1920_log`).
+
+* $\log(\text{Banken}^{\text{Land}}_i)$: Log-Anzahl der Banken mit Landeszulassung im County $i$, 1920 (`num_banks_state_1920_log`). Beide Variablen ersetzen gemeinsam die Log-Anzahl aller Banken aus Gleichung (3).
+
+* $\overline{\log(\text{Banken})}_i^{\,k}$: durchschnittliche Log-Anzahl der Banken in den Nachbar-Countys der Gruppe $k$. Die Gruppen ersetzen die drei Nachbarbank-Terme aus Gleichung (3) und unterscheiden zusätzlich nach Zulassungsart. Für Nachbar-Countys im gleichen Bundesstaat wird außerdem unterschieden, ob sie im **gleichen** Fed-Bezirk liegen wie das County $i$ oder in einem **anderen**.
+
+* $\beta_1, \beta_2$: Koeffizienten der Bankenzahl im eigenen County, getrennt nach Zulassungsart.
+
+* $\delta_k$: Koeffizient der Nachbarbanken der Gruppe $k$. Von besonderem Interesse ist der Vergleich von Nachbarbanken mit Bundeszulassung im gleichen und in einem anderen Fed-Bezirk desselben Bundesstaates bei gleicher Entfernung.
+
+Nachbarbank-Terme $k$:
+
+* Banken mit Landeszulassung
+  * `win_neigh_sb_ws_wd_40_log`: gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen
+  * `win_neigh_sb_ws_wd_4080_log`: gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen
+  * `win_neigh_sb_ws_od_40_log`: gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen
+  * `win_neigh_sb_ws_od_4080_log`: gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen
+  * `win_neigh_sb_os_40_log`: anderer Bundesstaat, 0–40 Meilen
+* Banken mit Bundeszulassung
+  * `win_neigh_nb_ws_wd_40_log`: gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen
+  * `win_neigh_nb_ws_wd_4080_log`: gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen
+  * `win_neigh_nb_ws_od_40_log`: gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen
+  * `win_neigh_nb_ws_od_4080_log`: gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen
+  * `win_neigh_nb_os_40_log`: anderer Bundesstaat, 0–40 Meilen
+
+Alle übrigen Symbole bleiben wie in Gleichung (3).
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` in die Variable `data_master`. Führen Sie den gegebenen Code aus.
+```{r}
+
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+
+```
+
+Die Autoren schätzen diese und die nachfolgende Regression auf derselben Stichprobe von 1.943 Countys. Die nachfolgende Regression trennt zusätzlich die Nachbarbanken im anderen Bundesstaat nach Fed-Bezirk. Sie enthält dafür unter anderem `win_neigh_nb_os_wd_40_log`, die durchschnittliche Log-Anzahl der Nachbarbanken mit Bundeszulassung im anderen Bundesstaat und im gleichen Fed-Bezirk im Umkreis von bis zu 40 Meilen. Diese Variable fehlt für 22 Countys. Damit beide Modelle auf derselben Stichprobe beruhen, entfernen wir diese Countys bereits bei der Vorbereitung des Datensatzes.
+
+**Aufgabe:** Führen Sie den gegebenen Code aus, um die Daten vorzubereiten. Der Code behält nur Countys, deren nächstgelegenes County in einem anderen Bundesstaat höchstens 80 Meilen entfernt liegt, und entfernt stark industrialisierte Countys. Zusätzlich schließt `drop_na()` die 22 Countys aus, für die `win_neigh_nb_os_wd_40_log` fehlt.
+```{r}
+
+#< task 
+
+data_master_gefiltert <- data_master |>
+  filter(
+    min_dist_neighbor_miles <= 80,
+    win_manuf_share <= manuf_share_p95
+  ) |>
+  drop_na(win_neigh_nb_os_wd_40_log)
+#>
+
+```
+
+Inhaltlich beruht das folgende Modell auf Gleichung (3) aus Abschnitt 4.1. Wir messen die Nachbarbanken weiterhin in 40-Meilen-Intervallen. Für die Banken im selben Bundesstaat unterscheiden wir zusätzlich zwischen Bundes- und Landeszulassung sowie danach, ob sie im selben oder in einem anderen Fed-Bezirk liegen. Für die Banken außerhalb des eigenen Bundesstaates unterscheiden wir im ersten Schritt nur nach der Zulassungsart.
+
+**Aufgabe:** Schätzen Sie Gleichung (3.1) und speichern Sie das Modell unter `m_4_2`. Ergänzen Sie dazu die Nachbarbanken mit Landeszulassung im Umkreis von bis zu 40 Meilen, die im gleichen Bundesstaat und im gleichen Fed-Bezirk liegen (`win_neigh_sb_ws_wd_40_log`), sowie ihr Gegenstück für Nachbarbanken im gleichen Bundesstaat, aber in einem anderen Fed-Bezirk (`win_neigh_sb_ws_od_40_log`). Beide Variablen geben die durchschnittliche Log-Anzahl der Banken in den entsprechenden Nachbar-Countys an. Der gegebene Code stellt das Ergebnis anschließend in Tabelle 5 dar.
+```{r}
+#< fill_in
+m_4_2 <- feols(
+  price_per_acre_1920_log ~ num_banks_natl_1920_log + num_banks_state_1920_log + ___ + win_neigh_sb_ws_wd_4080_log + ___ + win_neigh_sb_ws_od_4080_log +
+    win_neigh_nb_ws_wd_40_log + win_neigh_nb_ws_wd_4080_log + win_neigh_nb_ws_od_40_log + win_neigh_nb_ws_od_4080_log + win_neigh_nb_os_40_log + win_neigh_sb_os_40_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log + win_dis_mis_km_avg_log + win_dis_atl_km_avg_log + win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log + win_pop_5_17_log + win_total_pop_log + win_manuf_share + win_crop_value_per_acre | state,
+  data = data_master_gefiltert, cluster = ~ state
+)
+
+modelsummary(
+    list("(1)\nLog-Preis pro Acre, 1920" = m_4_2),
+    coef_map = c(
+    "num_banks_natl_1920_log"           = "Log-Anzahl der Banken mit Bundeszulassung, 1920",
+    "num_banks_state_1920_log"         = "Log-Anzahl der Banken mit Landeszulassung, 1920",
+    "win_neigh_sb_ws_wd_40_log"          = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_ws_wd_4080_log"        = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_sb_ws_od_40_log"          = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_ws_od_4080_log"        = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_sb_os_40_log" = "Log-Nachbarbanken (Landeszulassung): anderer Bundesstaat, 0–40 Meilen",
+    "win_neigh_nb_ws_wd_40_log"          = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_wd_4080_log"        = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_nb_ws_od_40_log"          = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_od_4080_log"        = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_nb_os_40_log"   = "Log-Nachbarbanken (Bundeszulassung): anderer Bundesstaat, 0–40 Meilen"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1463",
+  output = "gt",
+  title = "Tabelle 5"
+)
+#>
+
+m_4_2 <- feols(
+  price_per_acre_1920_log ~ num_banks_natl_1920_log + num_banks_state_1920_log + win_neigh_sb_ws_wd_40_log + win_neigh_sb_ws_wd_4080_log + win_neigh_sb_ws_od_40_log + win_neigh_sb_ws_od_4080_log +
+    win_neigh_nb_ws_wd_40_log + win_neigh_nb_ws_wd_4080_log + win_neigh_nb_ws_od_40_log + win_neigh_nb_ws_od_4080_log + win_neigh_nb_os_40_log + win_neigh_sb_os_40_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log + win_dis_mis_km_avg_log + win_dis_atl_km_avg_log + win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log + win_pop_5_17_log + win_total_pop_log + win_manuf_share + win_crop_value_per_acre | state,
+  data = data_master_gefiltert, cluster = ~ state
+)
+
+modelsummary(
+    list("(1)\nLog-Preis pro Acre, 1920" = m_4_2),
+    coef_map = c(
+    "num_banks_natl_1920_log"           = "Log-Anzahl der Banken mit Bundeszulassung, 1920",
+    "num_banks_state_1920_log"         = "Log-Anzahl der Banken mit Landeszulassung, 1920",
+    "win_neigh_sb_ws_wd_40_log"          = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_ws_wd_4080_log"        = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_sb_ws_od_40_log"          = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_ws_od_4080_log"        = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_sb_os_40_log" = "Log-Nachbarbanken (Landeszulassung): anderer Bundesstaat, 0–40 Meilen",
+    "win_neigh_nb_ws_wd_40_log"          = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_wd_4080_log"        = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_nb_ws_od_40_log"          = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_od_4080_log"        = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_nb_os_40_log"   = "Log-Nachbarbanken (Bundeszulassung): anderer Bundesstaat, 0–40 Meilen"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nLog-Preis pro Acre, 1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1463",
+  output = "gt",
+  title = "Tabelle 5"
+)
+```
+
+#< quiz "Fed-Grenzen"
+question: Entsprechen die Ergebnisse in Tabelle 5 für Nachbarbanken mit Bundeszulassung im eigenen Bundesstaat den zuvor beschriebenen Erwartungen?
+sc:
+- Ja, nur Nachbarbanken mit Bundeszulassung im gleichen Fed-Bezirk hängen signifikant positiv mit den Flächenpreisen zusammen. *
+- Nein, Nachbarbanken mit Bundeszulassung hängen unabhängig vom Fed-Bezirk gleich stark mit den Flächenpreisen zusammen.
+- Nein, keine der Nachbarbanken mit Bundeszulassung hängt signifikant mit den Flächenpreisen zusammen.
+success: Richtig! Jenseits einer Fed-Grenze verschwindet der Zusammenhang für Banken mit Bundeszulassung.
+failure: Noch nicht ganz. Vergleichen Sie die Koeffizienten für Nachbarbanken mit Bundeszulassung im gleichen und in einem anderen Fed-Bezirk.
+#>
+
+Nachbarbanken mit Landeszulassung im eigenen Bundesstaat weisen bis zu einer Distanz von 40 Meilen unabhängig von ihrer Zugehörigkeit zu einem Fed-Bezirk positive und signifikante Koeffizienten auf, wobei der Koeffizient für Banken in einem anderen Fed-Bezirk nur auf dem 10-%-Niveau signifikant ist. Im Bereich zwischen 40 und 80 Meilen zeigen Banken im selben Fed-Bezirk ein negatives und Banken in einem anderen Fed-Bezirk ein positives Vorzeichen, die jedoch in beiden Fällen nicht signifikant sind. Da wir aufgrund der rechtlichen Situation für diese Banken keine Unterschiede bezüglich der Zugehörigkeit zu einem Fed-Bezirk erwarten, sind die Ergebnisse in dieser Hinsicht unauffällig und entsprechen unseren Erwartungen. Die fehlende Signifikanz bei größerer Entfernung ist zudem konsistent mit der Beobachtung aus Abschnitt 4.1, dass geografische Distanz die Kreditvergabe hemmt.
+
+Für Nachbarbanken mit Bundeszulassung zeigt sich ein ganz anderes Bild. Liegen sie im selben Bundesstaat und im selben Fed-Bezirk wie das betrachtete County, sind ihre Koeffizienten unabhängig von der Distanz positiv und signifikant, im Bereich von 40 bis 80 Meilen allerdings nur auf dem 10-%-Niveau. Liegen sie hingegen in einem anderen Fed-Bezirk, sind die Koeffizienten in beiden Distanzringen negativ und nicht signifikant. Dies entspricht der zuvor beschriebenen rechtlichen Regel, nach der diese Banken keine Kredite über die Grenzen ihres Fed-Bezirks hinweg vergeben durften.
+
+Außerhalb des eigenen Bundesstaates weisen Banken mit Landeszulassung zwar weiterhin einen positiven, aber keinen signifikanten Koeffizienten auf. Für Banken mit Bundeszulassung ist der Koeffizient in unserer Replikation hingegen signifikant, während er bei Rajan & Ramcharan (2015, S. 1463, Tabelle 7B) nicht signifikant ist. In diesem Punkt weicht unsere Analyse somit vom Hauptartikel ab. Die genaue Ursache der Abweichung ließ sich auch nach gründlicher Validierung der Datenaufbereitung und der Modellerstellung nicht klären. Da auch andere Koeffizienten teils leicht abweichen, erscheint eine von Beginn an abweichende Datengrundlage am plausibelsten. Inhaltlich ist die Abweichung jedoch nicht gravierend. Der Koeffizient fasst Nachbar-Countys jenseits der Bundesstaatsgrenze, die im selben Fed-Bezirk liegen, mit solchen in einem anderen Fed-Bezirk zusammen. Für die erste Gruppe erwarten wir einen positiven Zusammenhang, für die zweite keinen. Ob der gemeinsame Koeffizient signifikant ausfällt, hängt damit vor allem davon ab, wie stark die erste Gruppe ins Gewicht fällt, und lässt sich inhaltlich kaum deuten. Die folgende Regression trennt deshalb beide Gruppen. Steht die Zahl der Banken für Kreditverfügbarkeit, erwarten die Autoren, dass Banken mit Bundeszulassung aus dem Nachbarstaat nur dann mit den Flächenpreisen zusammenhängen, wenn sie im selben Fed-Bezirk liegen wie das betrachtete County.
+
+Das zweite Modell trennt auch die Nachbarbanken im anderen Bundesstaat nach Fed-Bezirk. Dazu ersetzen `win_neigh_sb_os_wd_40_log` (gleicher Fed-Bezirk) und `win_neigh_sb_os_od_40_log` (anderer Fed-Bezirk) den bisherigen Term für Banken mit Landeszulassung (`win_neigh_sb_os_40_log`), `win_neigh_nb_os_wd_40_log` (gleicher Fed-Bezirk) und `win_neigh_nb_os_od_40_log` (anderer Fed-Bezirk) den Term für Banken mit Bundeszulassung (`win_neigh_nb_os_40_log`). Alle vier Variablen messen wie die übrigen Nachbarbank-Terme die durchschnittliche Log-Anzahl der Banken im Umkreis von bis zu 40 Meilen.
+
+**Aufgabe:** Führen Sie den gegebenen Code aus. Er schätzt das Modell `m_4_3`, das zusätzlich die Nachbarbanken außerhalb des eigenen Bundesstaates nach Fed-Bezirk trennt, und stellt es gemeinsam mit `m_4_2` in Tabelle 5.1 dar.
+```{r}
+
+#< task
+
+m_4_3 <- feols(
+  price_per_acre_1920_log ~ num_banks_natl_1920_log + num_banks_state_1920_log + win_neigh_sb_ws_wd_40_log + win_neigh_sb_os_wd_40_log + win_neigh_sb_ws_wd_4080_log + win_neigh_sb_ws_od_40_log + win_neigh_sb_os_od_40_log + win_neigh_sb_ws_od_4080_log +
+    win_neigh_nb_ws_wd_40_log + win_neigh_nb_os_wd_40_log + win_neigh_nb_ws_wd_4080_log + win_neigh_nb_ws_od_40_log + win_neigh_nb_os_od_40_log + win_neigh_nb_ws_od_4080_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log + win_dis_mis_km_avg_log + win_dis_atl_km_avg_log + win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log + win_pop_5_17_log + win_total_pop_log + win_manuf_share + win_crop_value_per_acre  | state,
+  data = data_master_gefiltert, cluster = ~ state
+)
+
+
+modelsummary(
+  list(
+    "(1)\nLog-Preis pro Acre, 1920" = m_4_2,
+    "(2)\nLog-Preis pro Acre, 1920" = m_4_3
+  ),
+  coef_map = c(
+    "num_banks_natl_1920_log"           = "Log-Anzahl der Banken mit Bundeszulassung, 1920",
+    "num_banks_state_1920_log"         = "Log-Anzahl der Banken mit Landeszulassung, 1920",
+    "win_neigh_sb_ws_wd_40_log"          = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_ws_wd_4080_log"        = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_sb_ws_od_40_log"          = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_ws_od_4080_log"        = "Log-Nachbarbanken (Landeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_sb_os_40_log" = "Log-Nachbarbanken (Landeszulassung): anderer Bundesstaat, 0–40 Meilen",
+    "win_neigh_sb_os_wd_40_log"          = "Log-Nachbarbanken (Landeszulassung): anderer Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_sb_os_od_40_log"          = "Log-Nachbarbanken (Landeszulassung): anderer Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_wd_40_log"          = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_wd_4080_log"        = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, gleicher Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_nb_ws_od_40_log"          = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_ws_od_4080_log"        = "Log-Nachbarbanken (Bundeszulassung): gleicher Bundesstaat, anderer Fed-Bezirk, 40–80 Meilen",
+    "win_neigh_nb_os_40_log"   = "Log-Nachbarbanken (Bundeszulassung): anderer Bundesstaat, 0–40 Meilen",
+    "win_neigh_nb_os_wd_40_log"          = "Log-Nachbarbanken (Bundeszulassung): anderer Bundesstaat, gleicher Fed-Bezirk, 0–40 Meilen",
+    "win_neigh_nb_os_od_40_log"          = "Log-Nachbarbanken (Bundeszulassung): anderer Bundesstaat, anderer Fed-Bezirk, 0–40 Meilen"
+  ),
+  add_rows = tribble(
+    ~term,                                                    ~"(1)\nLog-Preis pro Acre, 1920", ~"(2)\nLog-Preis pro Acre, 1920",
+    "Nachbarbanken anderer Bundesstaat nach Fed-Bezirk getrennt", "Nein",                       "Ja",
+    "Kontrollvariablen",                                      "Ja",                             "Ja",
+    "Fixeffekte",                                             "Bundesstaat",                    "Bundesstaat",
+    "Geclusterte Standardfehler",                             "Bundesstaat",                    "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1463",
+  output = "gt",
+  title = "Tabelle 5.1"
+)
+
+#>
+```
+#< quiz "Fed_Grenzen_Abweichung"
+question: Entsprechen die Ergebnisse in Tabelle 5.1 für Nachbarbanken mit Bundeszulassung im anderen Bundesstaat den Erwartungen an die Wirkung der Fed-Grenzen?
+sc:
+- Ja, signifikant sind nur noch Banken mit Bundeszulassung im gleichen Fed-Bezirk. *
+- Nein, beide Koeffizienten sind signifikant.
+- Nein, keiner der beiden Koeffizienten ist signifikant.
+success: Richtig! Jenseits einer Fed-Grenze verschwindet der Zusammenhang für Banken mit Bundeszulassung, wie es die rechtliche Regel erwarten lässt.
+failure: Vergleichen Sie die beiden Koeffizienten für Banken mit Bundeszulassung im anderen Bundesstaat.
+#>
+
+Außerhalb des eigenen Bundesstaates hängen nur Banken mit Bundeszulassung im gleichen Fed-Bezirk positiv und signifikant mit den Flächenpreisen zusammen. Der Koeffizient ist allerdings nur auf dem 10-%-Niveau signifikant. Liegen diese Banken in einem anderen Fed-Bezirk, ist der Zusammenhang nicht mehr signifikant. Banken mit Landeszulassung weisen unabhängig vom Fed-Bezirk keinen signifikanten Zusammenhang mit den Flächenpreisen auf. Innerhalb eines Bundesstaates unterscheiden sich die Ergebnisse des zweiten Modells nicht nennenswert von der analogen Aufteilung in Modell (1).
+
+Die Ergebnisse zeigen, dass regulatorische Grenzen für den Zusammenhang zwischen Banken und Flächenpreisen von erheblicher Bedeutung sind. Verlief zwischen einem County und seinen Nachbarbanken eine Grenze, über die diese rechtlich keine Kredite vergeben durften, verschwindet der Zusammenhang mit den Flächenpreisen. Dies spricht aus Sicht der Autoren deutlicher als alle vorherigen Tests dafür, dass die Bankenzahl die Kreditverfügbarkeit erfasst und diese wiederum die Flächenpreise beeinflusst.
+
+**Zusammenfassung**
+
+In diesem Abschnitt haben wir regulatorische Grenzen in Form der Fed-Bezirke kennengelernt, die für Banken mit Bundeszulassung galten und teils innerhalb einzelner Bundesstaaten verlaufen. Dabei haben wir die Tatsache genutzt, dass für Banken mit Landeszulassung innerhalb ihres Bundesstaates keine rechtliche Einschränkung für die Vergabe von Krediten über Fed-Grenzen hinweg galt. Zusammen mit den Ergebnissen aus Abschnitt 4.1 sprechen die Befunde dafür, dass die Zahl der Banken die Kreditverfügbarkeit in einem County abbildet und die Kreditverfügbarkeit die Flächenpreise beeinflusst. Im weiteren Verlauf verwenden wir die Zahl der Banken daher als Maß für die Kreditverfügbarkeit.
+
+Im folgenden Kapitel 5 untersuchen wir, wie die Kreditverfügbarkeit während des Booms von 1910 bis 1920 mit dem Anstieg der Flächenpreise, den Investitionen und der Verschuldung pro Acre zusammenhing. Damit lösen wir uns von dem bisher betrachteten absoluten Niveau der Flächenpreise.
+
+## Exercise 5 -- Kreditverfügbarkeit im Boom: Flächenpreise, Investitionen und Verschuldung
+
+Kapitel 4 hat Belege dafür geliefert, dass die Zahl der Banken die Kreditverfügbarkeit in einem County abbildet. Darauf aufbauend betrachten wir in diesem Kapitel die Entwicklung während des Booms von 1910 bis 1920. Wir prüfen zunächst, wie Kreditverfügbarkeit und der Anstieg des Agrargüterpreisindexes mit dem Anstieg der Flächenpreise zusammenhängen und ob Kredit den Zusammenhang zwischen dem Anstieg des Agrargüterpreisindexes und den Flächenpreisen verstärkt. Anschließend untersuchen wir, ob Kreditverfügbarkeit auch mit höheren Investitionen und mit einer steigenden Verschuldung pro Acre einhergeht. Die Verschuldung bildet zugleich die Brücke zum Einbruch der 1920er-Jahre, den wir in Kapitel 6 betrachten.
+
+In der ersten Regression erklären wir nicht mehr das Niveau des Flächenpreises im Jahr 1920, sondern seine Veränderung von 1910 bis 1920.
+
+Wie in Abschnitt 3.4 verzichten wir in allen Regressionen dieses Kapitels auf den Erntewert pro Acre, um die Ergebnisse der Autoren zu replizieren. Das daraus resultierende Modell lautet:
+
+$$
+\begin{aligned}
+\Delta\log(\text{Preis pro Acre}_i) = {} & \beta_1 \cdot \log(\text{Banken}_i) + \beta_2 \cdot [\log(\text{Banken}_i)]^2 + \beta_3 \cdot \log(\text{Banken}_i) \times \Delta\text{Agrargüterpreisindex}_i \\
+& + \beta_4 \cdot \Delta\log(\text{Banken}_i) + \beta_5 \cdot \Delta\text{Agrargüterpreisindex}_i + \beta_6 \cdot \log(\text{Preis pro Acre}_i^{1910}) \\
+& + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i
+\end{aligned} \quad \text{(4)}
+$$
+
+Gegenüber Gleichung (1.2) ändert sich:
+
+* $\Delta\log(\text{Preis pro Acre}_i)$: Veränderung des Log-Preises pro Acre von 1910 bis 1920 (`price_per_acre_chg_1910_1920_log`). Abhängige Variable, jetzt eine Veränderung statt eines Niveaus.
+
+* $[\log(\text{Banken}_i)]^2$: Log-Anzahl der Banken, 1920, quadriert (`num_banks_1920_log_sq`).
+
+* $\log(\text{Banken}_i) \times \Delta\text{Agrargüterpreisindex}_i$: Interaktion aus Log-Anzahl der Banken und Veränderung des Agrargüterpreisindexes (`num_banks_1920_log_x_commodity`).
+
+* $\Delta\log(\text{Banken}_i)$: Veränderung der Log-Anzahl der Banken von 1910 bis 1920 (`num_banks_chg_1910_1920_log`).
+
+* $\Delta\text{Agrargüterpreisindex}_i$: durchschnittliche jährliche Veränderung des Agrargüterpreisindexes von 1917 bis 1920 (`win_commodity_index_chg_1917_1920`).
+
+* $\log(\text{Preis pro Acre}_i^{1910})$: Log-Preis pro Acre, 1910 (`price_per_acre_1910_log`). Startwert der abhängigen Variable.
+
+* $\mathbf{X}_i$: Kontrollvariablen aus Gleichung (1.2), jedoch ohne den Erntewert pro Acre (`win_crop_value_per_acre`).
+
+Alle übrigen Symbole bleiben wie in Gleichung (1.2).
+
+Die Gleichung verfügt über zwei neue funktionale Formen:  
+
+Zum einen bedienen wir uns wie bisher üblich der Log-Anzahl der Banken, ergänzen diesen Term jedoch um ihren quadrierten Wert $[\log(\text{Banken}_i)]^2$ (`num_banks_1920_log_sq`), der einen nichtlinearen Zusammenhang abbildet.
+
+Zum anderen nutzen wir den Interaktionsterm $\log(\text{Banken}_i) \times \Delta\text{Agrargüterpreisindex}_i$, die Interaktion aus Log-Anzahl der Banken und Veränderung des Agrargüterpreisindexes (`num_banks_1920_log_x_commodity`). Dieser dient dazu, eine mögliche Wechselwirkung zwischen beiden Variablen abzubilden. Eine technische Erläuterung der Funktionsweise finden Sie in der Infobox. 
+
+#< info "Interaktionsterm"
+
+Ein Interaktionsterm berücksichtigt, dass die Wirkung einer erklärenden Variable nicht konstant sein muss, sondern von der Ausprägung einer anderen Variable abhängen kann. Der Effekt einer Variable lässt sich in diesem Fall nicht mehr durch einen einzelnen Koeffizienten beschreiben, sondern ist stets für einen bestimmten Wert der anderen Variable zu interpretieren. (vgl. Wooldridge, 2013, S. 198–200)
+
+#>
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` in die Variable `data_master`.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+**Aufgabe:** Schätzen Sie Gleichung (4) und speichern Sie das Modell unter `m_5_1`. Ergänzen Sie dazu die beiden neuen funktionalen Formen: den quadrierten Term der Log-Anzahl der Banken (`num_banks_1920_log_sq`) und den Interaktionsterm aus der Log-Anzahl der Banken und der Veränderung des Agrargüterpreisindexes (`num_banks_1920_log_x_commodity`). Der gegebene Code stellt das Ergebnis anschließend in Tabelle 6 dar.
+```{r}
+#< fill_in
+
+m_5_1 <- feols(
+  price_per_acre_chg_1910_1920_log ~ num_banks_1920_log + ___ + ___ + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 +
+    price_per_acre_1910_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nΔ Log-Preis pro Acre, 1910–1920" = m_5_1),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1910–1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1467",
+  output = "gt",
+  title = "Tabelle 6"
+)
+#>
+
+m_5_1 <- feols(
+  price_per_acre_chg_1910_1920_log ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 +
+    price_per_acre_1910_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nΔ Log-Preis pro Acre, 1910–1920" = m_5_1),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1910–1920",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1467",
+  output = "gt",
+  title = "Tabelle 6"
+)
+
+```
+#< quiz "5_Interaktionsterm"
+question: Wie lässt sich der positive und signifikante Interaktionsterm aus der Log-Anzahl der Banken und der Veränderung des Agrargüterpreisindexes deuten?
+sc:
+- Der Anstieg des Agrargüterpreisindexes ging in Countys mit mehr Banken mit einem stärkeren Anstieg der Flächenpreise einher. *
+- Countys mit mehr Banken verzeichneten einen stärkeren Anstieg des Agrargüterpreisindexes.
+- Da der Koeffizient des Agrargüterpreisindexes allein nicht signifikant ist, hängt der Anstieg des Agrargüterpreisindexes nicht mit den Flächenpreisen zusammen.
+success: Richtig! Der Zusammenhang zwischen dem Anstieg des Agrargüterpreisindexes und den Flächenpreisen hängt von der Kreditverfügbarkeit ab.
+failure: Noch nicht ganz. Denken Sie daran, dass sich bei einem Interaktionsterm der Effekt einer Variable nicht mehr durch einen einzelnen Koeffizienten beschreiben lässt.
+#>
+
+Tabelle 6 zeigt einen positiven und signifikanten Koeffizienten für die Log-Anzahl der Banken. Ohne Berücksichtigung des quadrierten Terms und des Interaktionsterms ginge eine höhere Kreditverfügbarkeit damit mit stärker steigenden Flächenpreisen einher. Der negativ signifikante quadrierte Term schwächt diesen Zusammenhang bei steigender Bankenzahl jedoch ab. Ist die Zahl der Banken in einem County bereits hoch, geht eine weitere Zunahme der Bankenzahl also mit einem immer geringeren zusätzlichen Anstieg der Flächenpreise einher. Der Interaktionsterm aus der Log-Anzahl der Banken und der Veränderung des Agrargüterpreisindexes ist positiv und signifikant. Die Zahl der Banken und der Anstieg des Agrargüterpreisindexes verstärken sich in ihrem Zusammenhang mit dem Anstieg der Flächenpreise also gegenseitig. Auch die Veränderung der Bankenzahl zwischen 1910 und 1920 ist positiv signifikant. Der Koeffizient für die Veränderung des Agrargüterpreisindexes allein ist hingegen nicht signifikant. Die Autoren werten dies als bemerkenswert, da der in Abbildung 2 sichtbare positive Zusammenhang zwischen dem Agrargüterpreisindex und den Flächenpreisen etwas anderes erwarten lässt (vgl. Rajan & Ramcharan, 2015). Der Anstieg der Flächenpreise fiel also besonders hoch in Countys aus, die über eine ausreichend hohe Kreditverfügbarkeit in Kombination mit einem starken Anstieg des jeweiligen Agrargüterpreisindexes verfügten.
+
+### Investitionen in landwirtschaftliche Geräte und Maschinen
+
+Die Kreditverfügbarkeit und der Anstieg des Agrargüterpreisindexes, wie wir sie soeben untersucht haben, könnten nicht nur einen Einfluss auf den Anstieg von Flächenpreisen haben, sondern auch auf andere Bereiche der Landwirtschaft. Beide Größen könnten ebenfalls das Investitionsverhalten von Landwirten in landwirtschaftliche Geräte und Maschinen beeinflussen.
+
+Wir nutzen folgende Regressionsgleichung:
+
+$$
+\Delta\log(\text{Investitionen}_i) = \ldots + \beta_6 \cdot \log(\text{Investitionen}_i^{1910}) + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(4.1)}
+$$
+
+Die Bankenvariablen und der Agrargüterpreisindex ($\ldots$) bleiben wie in Gleichung (4). Es ändern sich:
+
+* $\Delta\log(\text{Investitionen}_i)$: Veränderung des logarithmierten Dollarwerts der landwirtschaftlichen Geräte und Maschinen von 1910 bis 1920 (`farm_equip_chg_1910_1920_log`). Abhängige Variable.
+* $\log(\text{Investitionen}_i^{1910})$: Wert der landwirtschaftlichen Geräte und Maschinen, 1910, log (`farm_equip_1910_log`). Startwert.
+
+**Aufgabe:** Führen Sie den gegebenen Code aus. Er schätzt das Modell `m_5_2` mit der Veränderung der Investitionen `farm_equip_chg_1910_1920_log` als abhängiger Variable und nutzt `farm_equip_1910_log` als Startwert. Anschließend stellt er das Modell gemeinsam mit `m_5_1` in Tabelle 6.1 dar.
+```{r}
+#< task
+# Spezifikation 2: Investitionen
+m_5_2 <- feols(
+  farm_equip_chg_1910_1920_log ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 +
+    farm_equip_1910_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nΔ Log-Preis pro Acre, 1910–1920"  = m_5_1,
+    "(2)\nΔ Log-Investitionen, 1910–1920"  = m_5_2
+  ),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1910–1920", ~"(2)\nΔ Log-Investitionen, 1910–1920",
+    "Kontrollvariablen",            "Ja",                                    "Ja",
+    "Fixeffekte",                   "Bundesstaat",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1467",
+  output = "gt",
+  title = "Tabelle 6.1"
+)
+#>
+```
+
+Es zeigt sich, dass die Kreditverfügbarkeit, für die die Banken stehen, sowohl über das Niveau der Bankenzahl 1920 als auch über deren Veränderung zwischen 1910 und 1920 mit einem stärkeren Anstieg der Investitionen zusammenhängt. Wie bei den Flächenpreisen schwächt der negativ signifikante quadrierte Term diesen Zusammenhang bei steigender Bankenzahl jedoch ab. Die Veränderung des Agrargüterpreisindexes ist hingegen nicht auf dem üblichen 5-%-Niveau signifikant, der Interaktionsterm überhaupt nicht.
+
+### Schulden in der Landwirtschaft
+
+Kreditverfügbarkeit ermöglicht nicht nur Investitionen, sondern kann auch zu einer höheren Verschuldung führen. Es stellt sich daher die Frage, ob Kreditverfügbarkeit und der Anstieg des Agrargüterpreisindexes mit einem stärkeren Anstieg der Verschuldung pro Acre einhergehen.
+
+$$
+\Delta\log(\text{Verschuldung pro Acre}_i) = \ldots + \beta_6 \cdot \log(\text{Verschuldung pro Acre}_i^{1910}) + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(4.2)}
+$$
+
+Die Bankenvariablen und der Agrargüterpreisindex ($\ldots$) bleiben wie in Gleichung (4). Es ändern sich:
+
+* $\Delta\log(\text{Verschuldung pro Acre}_i)$: Veränderung der logarithmierten Verschuldung pro Acre von 1910 bis 1920, gemessen über die durch Flächen besicherten Kredite (Hypotheken), winsorisiert (`win_debt_per_acre_chg_1910_1920_log`). Abhängige Variable. Wie in den Gleichungen (4) und (4.1) bildet sie die Differenz zweier Logarithmen ab. Die Koeffizienten geben daher näherungsweise prozentuale Unterschiede im Anstieg der Verschuldung pro Acre an.
+* $\log(\text{Verschuldung pro Acre}_i^{1910})$: Verschuldung pro Acre, 1910, log (`debt_per_acre_1910_log`). Startwert.
+
+**Aufgabe:** Führen Sie den gegebenen Code aus. Er schätzt das Modell `m_5_3` mit der Veränderung der Log-Verschuldung pro Acre von 1910 bis 1920 `win_debt_per_acre_chg_1910_1920_log` als abhängiger Variable und nutzt die Log-Verschuldung pro Acre von 1910 `debt_per_acre_1910_log` als Startwert. Anschließend stellt er alle drei Modelle des Kapitels gemeinsam in Tabelle 6.2 dar.
+```{r}
+#< task
+# Spezifikation 3: Verschuldung pro Acre
+m_5_3 <- feols(
+  win_debt_per_acre_chg_1910_1920_log ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 + debt_per_acre_1910_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+# Alle drei Modelle gemeinsam darstellen
+modelsummary(
+  list(
+    "(1)\nΔ Log-Preis pro Acre, 1910–1920"              = m_5_1,
+    "(2)\nΔ Log-Investitionen, 1910–1920"              = m_5_2,
+    "(3)\nΔ Log-Verschuldung pro Acre, 1910–1920" = m_5_3
+  ),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1910–1920", ~"(2)\nΔ Log-Investitionen, 1910–1920", ~"(3)\nΔ Log-Verschuldung pro Acre, 1910–1920",
+    "Kontrollvariablen",            "Ja",                                    "Ja",                                    "Ja",
+    "Fixeffekte",                   "Bundesstaat",                           "Bundesstaat",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                           "Bundesstaat",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1467",
+  output = "gt",
+  title = "Tabelle 6.2"
+)
+#>
+```
+#< quiz "5_Verschuldung"
+question: Welche Aussage stützt Modell (3) in Tabelle 6.2?
+sc:
+- Die Bankenzahl und der Anstieg des Agrargüterpreisindexes hängen jeweils für sich mit einem stärkeren Anstieg der Verschuldung pro Acre zusammen, eine gegenseitige Verstärkung zeigt sich jedoch nicht. *
+- Wie bei den Flächenpreisen verstärken sich die Bankenzahl und der Anstieg des Agrargüterpreisindexes in ihrem Zusammenhang mit der Verschuldung gegenseitig.
+- Die Verschuldung stieg vor allem dort stärker, wo die Zahl der Banken zwischen 1910 und 1920 zunahm.
+success: Richtig! Auf dem 5-%-Niveau sind nur die Bankenzahl und der Agrargüterpreisindex signifikant.
+failure: Noch nicht ganz. Prüfen Sie, welche Bankenvariablen in Modell (3) signifikant sind.
+#>
+
+Für den Anstieg der Verschuldung pro Acre zeigt sich ein positiver und signifikanter Zusammenhang sowohl mit der Log-Anzahl der Banken als auch, unabhängig davon, mit dem Anstieg des Agrargüterpreisindexes. Auf dem 5-%-Niveau sind die übrigen Bankenvariablen allesamt nicht signifikant. Lediglich der quadrierte Term ist noch auf dem 10-%-Niveau signifikant. Eine höhere Kreditverfügbarkeit geht somit mit einer stärker steigenden Verschuldung pro Acre einher.
+
+Besondere Bedeutung kommt dem Anstieg der Verschuldung pro Acre zu, weil ihm nach den Autoren kein nennenswerter Produktivitätszuwachs der Flächen gegenüberstand. Fielen die Agrareinkommen nach dem Boom auf ihr früheres Niveau zurück, gerieten hoch verschuldete Betriebe in Schwierigkeiten, Zins und Tilgung zu leisten sowie ihre übrigen Fixkosten zu tragen. Tatsächlich zeigen die Autoren empirisch einen Zusammenhang zwischen der Verschuldung pro Acre und den nachfolgenden Bankeninsolvenzen, der besonders stark ausfällt, wenn der Schuldenaufbau auf eine hohe Kreditverfügbarkeit, also eine große Zahl an Banken, zurückgeht. Dass die Insolvenzen auch dann noch zunahmen, als die Einkommen der Landwirte bereits wieder das Niveau vor dem Boom erreicht hatten, deutet darauf hin, dass vor allem die im Boom aufgebauten Schulden die Banken belasteten und nicht der Einkommensrückgang selbst. (vgl. Rajan & Ramcharan, 2015)
+
+**Zusammenfassung**
+
+In diesem Kapitel haben wir erstmals nicht das Niveau, sondern die Veränderung wirtschaftlicher Kennzahlen zwischen 1910 und 1920 erklärt und dazu quadrierte Terme und Interaktionsterme eingeführt. Countys mit höherer Kreditverfügbarkeit verzeichneten einen stärkeren Anstieg der Flächenpreise, höhere Investitionen und eine stärker steigende Verschuldung pro Acre. Zudem hing der Anstieg der Flächenpreise vor allem dort mit dem Anstieg des Agrargüterpreisindexes zusammen, wo viele Banken tätig waren. Die gestiegene Verschuldung wurde zum Risiko, sobald die Einkommen der Landwirte nach dem Boom zurückgingen. Abbildung 1 hat bereits gezeigt, dass die Flächenpreise nach 1920 im Durchschnitt der USA fielen. Offen bleibt jedoch, ob der Rückgang gerade dort stärker ausfiel, wo eine hohe Kreditverfügbarkeit den Preisanstieg zuvor verstärkt hatte. Im nächsten Kapitel untersuchen wir daher auf County-Ebene, wie sich die Flächenpreise in den Jahrzehnten nach 1920 entwickelten und ob die Kreditverfügbarkeit von 1920 diese Entwicklung langfristig prägte.
+
+## Exercise 6 -- Langfristige Folgen 
+
+Im vorhergehenden Kapitel haben wir gezeigt, dass eine hohe Kreditverfügbarkeit mit einem stärkeren Anstieg der Flächenpreise bis 1920 einherging. In diesem Kapitel beschäftigen wir uns abschließend mit den bisher außer Acht gelassenen Jahrzehnten nach 1920. Dabei geht es um die Frage, inwieweit sowohl die Kreditverfügbarkeit, für die die Zahl der Banken steht, als auch der Agrargüterpreisindex mit der Entwicklung der Flächenpreise in diesem Zeitraum zusammenhingen. Wir untersuchen, ob unmittelbar nach dem Boom ein Zusammenhang mit der Veränderung der Flächenpreise besteht und ob sich auch Jahrzehnte später noch Unterschiede zwischen den Countys zeigen.
+
+Zuerst richtet sich unser Augenmerk darauf, wie sich die Flächenpreise in den Jahrzehnten ab 1920 entwickelt haben. Unser Interesse gilt dabei zunächst der relativen preislichen Veränderung und nicht dem absoluten Wert an sich.
+
+Die erste Regression des Kapitels greift Gleichung (4) aus Kapitel 5 auf, erklärt nun aber die Veränderung des Log-Preises pro Acre von 1920 bis 1930:
+
+$$
+\Delta\log(\text{Preis pro Acre}_i^{1920\text{–}1930}) = \ldots + \beta_6 \cdot \log(\text{Preis pro Acre}_i^{1920}) + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(5)}
+$$
+
+Die Bankenvariablen und der Agrargüterpreisindex ($\ldots$) sowie $\mathbf{X}_i$, $\alpha_s$ und $\varepsilon_i$ bleiben wie in Gleichung (4). Es ändern sich:
+
+* $\Delta\log(\text{Preis pro Acre}_i^{1920\text{–}1930})$: Veränderung des Log-Preises pro Acre von 1920 bis 1930, winsorisiert (`win_price_per_acre_bldg_chg_1920_1930_log`). Abhängige Variable.
+* $\log(\text{Preis pro Acre}_i^{1920})$: Log-Preis pro Acre, 1920 (`price_per_acre_bldg_1920_log`). Startwert.
+
+**Aufgabe:** Laden Sie den Datensatz `County_Master.rds` in die Variable `data_master`.
+```{r}
+#< task
+data_master <- read_rds("County_Master.rds")
+#>
+```
+
+Anders als in den vorherigen Kapiteln umfasst der Preis pro Acre in diesem Kapitel neben dem Boden auch den Wert der Gebäude. Der Zensus wies ab 1940 nur noch diesen gemeinsamen Wert aus, weshalb die Autoren ihn für alle Jahrzehnte von 1920 bis 1960 berechnen (vgl. Rajan & Ramcharan, 2015).
+
+**Aufgabe:** Führen Sie den gegebenen Code mit `check` aus. Er schätzt Gleichung (5) als Modell `m_6_1` mit der Veränderung des Log-Preises pro Acre von 1920 bis 1930 (`win_price_per_acre_bldg_chg_1920_1930_log`) als abhängiger Variable und stellt das Ergebnis in Tabelle 7 dar.  
+```{r}
+
+#< task 
+# Modell (1920–1930) schätzen
+m_6_1 <- feols(
+  win_price_per_acre_bldg_chg_1920_1930_log ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 + price_per_acre_bldg_1920_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list("(1)\nΔ Log-Preis pro Acre, 1920–1930" = m_6_1),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920",
+    "price_per_acre_bldg_1920_log"                      = "Log-Preis pro Acre, 1920"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1920–1930",
+    "Kontrollvariablen",            "Ja",
+    "Fixeffekte",                   "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1472",
+  output = "gt",
+  title = "Tabelle 7"
+)
+
+#>
+```
+#< quiz "6_Umkehr_Vorzeichen"
+question: Vergleichen Sie Tabelle 7 mit Tabelle 6. Wie fügen sich die Ergebnisse zusammen?
+sc:
+- Eine höhere Kreditverfügbarkeit ging im Boom mit einem stärkeren Preisanstieg und in den 1920er-Jahren mit einem stärkeren Preisrückgang einher. Einen stärkeren Preisrückgang verzeichneten auch Countys mit einem starken Anstieg des Agrargüterpreisindexes. *
+- Tabelle 7 widerlegt Tabelle 6, da die Bankenzahl nun negativ mit den Flächenpreisen zusammenhängt.
+- Die Flächenpreise sanken in den 1920er-Jahren in allen Countys gleich stark, unabhängig von der Kreditverfügbarkeit.
+success: Richtig! Der Zusammenhang zwischen Kreditverfügbarkeit und Flächenpreisen kehrt sich nach dem Boom um.
+failure: Noch nicht ganz. Achten Sie darauf, dass Tabelle 6 und Tabelle 7 unterschiedliche Zeiträume erklären.
+#>
+
+Tabelle 7 zeigt signifikant negative Koeffizienten für die Log-Anzahl der Banken 1920, den Agrargüterpreisindex und den Flächenpreis zu Beginn des Jahrzehnts. Wie in Kapitel 5 wirkt der quadrierte Term dem Zusammenhang der Bankenzahl entgegen, diesmal jedoch mit positivem Vorzeichen. Der Interaktionsterm aus Agrargüterpreisindex und Bankenzahl, deren Einzelterme jeweils mit einem stärkeren Preisrückgang einhergehen, ist positiv signifikant. Beide Terme schwächen den negativen Zusammenhang der Kreditverfügbarkeit somit bei einer hohen Bankenzahl und einem starken Anstieg des Agrargüterpreisindexes ab. Der Preisverfall fällt zudem dort stärker aus, wo die Flächenpreise 1920 bereits hoch lagen. Die Veränderung der Bankenzahl zwischen 1910 und 1920 zeigt hingegen keinen signifikanten Zusammenhang. Solange die Zahl der Banken nicht außergewöhnlich hoch war, fiel der Preisrückgang somit stärker aus, je höher die Kreditverfügbarkeit eines Countys oder je stärker der Anstieg seines Agrargüterpreisindexes war.
+
+Um zu prüfen, ob der Zusammenhang auch mehrere Jahrzehnte nach dem Boom noch besteht, schätzen wir dieselbe Regression für das Jahrzehnt von 1950 bis 1960. Gegenüber Gleichung (5) ändern sich lediglich die abhängige Variable und der Startwert. Als abhängige Variable dient nun die Veränderung des Log-Preises pro Acre von 1950 bis 1960 (`win_price_per_acre_bldg_chg_1950_1960_log`), als Startwert der Log-Preis pro Acre von 1950 (`price_per_acre_bldg_1950_log`).
+
+**Aufgabe:** Führen Sie den gegebenen Code mit `check` aus. Er schätzt das Modell `m_6_2` für das Jahrzehnt von 1950 bis 1960, das analog zu `m_6_1` aufgebaut ist, und stellt beide Modelle gemeinsam in Tabelle 7.1 dar.
+```{r}
+#< task
+# 1950–1960
+m_6_2 <- feols(
+  win_price_per_acre_bldg_chg_1950_1960_log ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 + price_per_acre_bldg_1950_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nΔ Log-Preis pro Acre, 1920–1930" = m_6_1,
+    "(2)\nΔ Log-Preis pro Acre, 1950–1960" = m_6_2
+  ),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920",
+    "price_per_acre_bldg_1920_log"                      = "Log-Preis pro Acre, 1920",
+    "price_per_acre_bldg_1950_log"                      = "Log-Preis pro Acre, 1950"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1920–1930", ~"(2)\nΔ Log-Preis pro Acre, 1950–1960",
+    "Kontrollvariablen",            "Ja",                                    "Ja",
+    "Fixeffekte",                   "Bundesstaat",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1472",
+  output = "gt",
+  title = "Tabelle 7.1"
+)
+
+#>
+```
+
+Für das Jahrzehnt von 1950 bis 1960 zeigt sich ein anderes Bild als in den 1920er-Jahren. Der Koeffizient der Log-Anzahl der Banken ist nun positiv und nur noch auf dem 10-%-Niveau signifikant. Die übrigen Bankenvariablen und der Agrargüterpreisindex weisen keinen signifikanten Koeffizienten mehr auf. Auf dem 5-%-Niveau signifikant bleibt lediglich der Flächenpreis zu Beginn des Jahrzehnts. Wir können in diesem Jahrzehnt somit keinen auf dem 5-%-Niveau signifikanten Zusammenhang der Flächenpreisentwicklung mit der Kreditverfügbarkeit oder dem Agrargüterpreisindex mehr beobachten.
+
+Ob die Unterschiede zwischen den Countys damit vollständig verschwunden sind, lässt sich anhand der Veränderungsraten allein jedoch nicht beantworten. Daher betrachten wir abschließend noch das absolute Preisniveau der Flächen für 1960:
+
+$$
+\log(\text{Preis pro Acre}_i^{1960}) = \ldots + \beta_6 \cdot \log(\text{Preis pro Acre}_i^{1920}) + \mathbf{X}_i'\boldsymbol{\gamma} + \alpha_s + \varepsilon_i \quad \text{(5.1)}
+$$
+
+Die Bankenvariablen und der Agrargüterpreisindex ($\ldots$) sowie $\mathbf{X}_i$, $\alpha_s$ und $\varepsilon_i$ bleiben wie in Gleichung (5). Es ändert sich:
+
+* $\log(\text{Preis pro Acre}_i^{1960})$: Log-Preis pro Acre, 1960 (`price_per_acre_bldg_1960_log`). Abhängige Variable. Anders als in Gleichung (5) und im Modell `m_6_2` ist dies ein Niveau und keine Veränderung.
+
+Als Startwert dient wie in Gleichung (5) der Log-Preis pro Acre von 1920 (`price_per_acre_bldg_1920_log`).
+
+**Aufgabe:** Schätzen Sie das Modell `m_6_3`, das nicht die Veränderung, sondern das Niveau der Flächenpreise im Jahr 1960 erklärt. Setzen Sie dazu den Log-Preis pro Acre von 1960 `price_per_acre_bldg_1960_log` als abhängige Variable und den Log-Preis pro Acre von 1920 `price_per_acre_bldg_1920_log` als Startwert in die Platzhalter ein. Alle übrigen Variablen entsprechen `m_6_1`. Der gegebene Code stellt anschließend alle drei Modelle gemeinsam in Tabelle 7.2 dar.
+```{r}
+#< fill_in
+
+m_6_3 <- feols(
+  ___ ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 + ___ +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nΔ Log-Preis pro Acre, 1920–1930" = m_6_1,
+    "(2)\nΔ Log-Preis pro Acre, 1950–1960" = m_6_2,
+    "(3)\nLog-Preis pro Acre, 1960"        = m_6_3
+  ),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920",
+    "price_per_acre_bldg_1920_log"                      = "Log-Preis pro Acre, 1920",
+    "price_per_acre_bldg_1950_log"                      = "Log-Preis pro Acre, 1950"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1920–1930", ~"(2)\nΔ Log-Preis pro Acre, 1950–1960", ~"(3)\nLog-Preis pro Acre, 1960",
+    "Kontrollvariablen",            "Ja",                                    "Ja",                                    "Ja",
+    "Fixeffekte",                   "Bundesstaat",                           "Bundesstaat",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                           "Bundesstaat",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1472",
+  output = "gt",
+  title = "Tabelle 7.2"
+)
+
+#>
+
+m_6_3 <- feols(
+  price_per_acre_bldg_1960_log ~ num_banks_1920_log + num_banks_1920_log_sq + num_banks_1920_log_x_commodity + num_banks_chg_1910_1920_log + win_commodity_index_chg_1917_1920 + price_per_acre_bldg_1920_log +
+    win_totrain_anave + win_totrain_anstd + win_county_area_log +
+    win_dis_mis_km_avg_log + win_dis_atl_km_avg_log +
+    win_dis_grl_km_avg_log + win_dis_pac_km_avg_log +
+    win_ngp_log + win_urban_pop_log + win_illiterate_pop_log +
+    win_pop_5_17_log + win_total_pop_log +
+    win_manuf_share | state,
+  data = data_master,
+  cluster = ~ state
+)
+
+modelsummary(
+  list(
+    "(1)\nΔ Log-Preis pro Acre, 1920–1930" = m_6_1,
+    "(2)\nΔ Log-Preis pro Acre, 1950–1960" = m_6_2,
+    "(3)\nLog-Preis pro Acre, 1960"        = m_6_3
+  ),
+  coef_map = c(
+    "num_banks_1920_log"                  = "Log-Anzahl der Banken, 1920",
+    "num_banks_1920_log_sq"               = "Log-Anzahl der Banken, 1920, quadriert",
+    "num_banks_1920_log_x_commodity"      = "Log-Anzahl der Banken × Δ Agrargüterpreisindex",
+    "num_banks_chg_1910_1920_log"         = "Δ Log-Anzahl der Banken, 1910–1920",
+    "win_commodity_index_chg_1917_1920" = "Δ Agrargüterpreisindex, 1917–1920",
+    "price_per_acre_bldg_1920_log"                      = "Log-Preis pro Acre, 1920",
+    "price_per_acre_bldg_1950_log"                      = "Log-Preis pro Acre, 1950"
+  ),
+  add_rows = tribble(
+    ~term,                          ~"(1)\nΔ Log-Preis pro Acre, 1920–1930", ~"(2)\nΔ Log-Preis pro Acre, 1950–1960", ~"(3)\nLog-Preis pro Acre, 1960",
+    "Kontrollvariablen",            "Ja",                                    "Ja",                                    "Ja",
+    "Fixeffekte",                   "Bundesstaat",                           "Bundesstaat",                           "Bundesstaat",
+    "Geclusterte Standardfehler",   "Bundesstaat",                           "Bundesstaat",                           "Bundesstaat"
+  ),
+  gof_map = tibble(
+    raw   = c("nobs", "r.squared"),
+    clean = c("Beobachtungen", "R²"),
+    fmt   = c(0, 3)
+  ),
+  stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01),
+  notes = "Quelle: Eigene Darstellung in Anlehnung an Rajan & Ramcharan, 2015, S. 1472",
+  output = "gt",
+  title = "Tabelle 7.2"
+)
+
+
+```
+#< quiz "6_Niveau_vs_Veraenderung"
+question: Für 1950–1960 zeigt sich bei der Veränderung der Flächenpreise kein auf dem 5-%-Niveau signifikanter Zusammenhang mit der Bankenzahl, beim Preisniveau 1960 dagegen schon. Ist das ein Widerspruch?
+sc:
+- Nein, die Wachstumsraten können sich angleichen, während der in den 1920er-Jahren entstandene Unterschied im Preisniveau bestehen bleibt. *
+- Ja, eines der beiden Modelle muss fehlerhaft geschätzt sein.
+- Nein, denn zwischen 1950 und 1960 kehrte sich der Zusammenhang um und glich den Rückgang der 1920er-Jahre vollständig aus.
+success: Richtig! Ein fehlender Unterschied in der Veränderung bedeutet nicht, dass der Niveauunterschied verschwunden ist.
+failure: Noch nicht ganz. Unterscheiden Sie zwischen der Veränderung der Preise und ihrem Niveau.
+#>
+
+Tabelle 7.2 zeigt im Modell (3) für das Preisniveau wieder negativ signifikante Koeffizienten für die Kreditverfügbarkeit und den Agrargüterpreisindex. Der quadrierte Term für die Zahl der Banken ist wie in den 1920er-Jahren signifikant positiv und schwächt somit den negativen Zusammenhang der Kreditverfügbarkeit erneut ab. Bis zu einer gewissen Bankenzahl lag das Preisniveau im Jahr 1960 somit umso niedriger, je höher die Kreditverfügbarkeit eines Countys im Jahr 1920 war. Gleiches gilt für Countys, die einen besonders hohen Anstieg des Agrargüterpreisindexes verzeichneten.
+
+**Zusammenfassung**
+
+Das Kapitel hat gezeigt, dass eine höhere Kreditverfügbarkeit und ein stärkerer Anstieg des Agrargüterpreisindexes in den 1920er-Jahren mit einem stärkeren Rückgang der Flächenpreise in ihren Countys einhergingen. Die 1950er-Jahre hingegen zeigen keinen auf dem 5-%-Niveau signifikanten Zusammenhang mehr mit den beiden primären Kennzahlen dieser Analyse. Betrachten wir für das Jahr 1960 am Ende unseres Beobachtungszeitraums jedoch das Niveau der Flächenpreise, zeigen sich wieder negative Assoziationen der Zahl der Banken und des Agrargüterpreisindexes mit den Flächenpreisen. Kreditverfügbarkeit und der Boom des Agrargüterpreisindexes hingen somit in den 1920er-Jahren mit sinkenden Flächenpreisen zusammen und gehen auch Jahrzehnte später noch mit niedrigeren Preisniveaus in den betroffenen Countys einher. Im abschließenden Kapitel 7 fassen wir das Vorgehen und die Ergebnisse des gesamten Problemsets zusammen.
+
+## Exercise 7 -- Zusammenfassung
+
+Die Analyse des vorliegenden Problemsets geht der Frage nach, inwieweit ein leichterer Zugang zu Krediten stärker steigende Preise von Vermögenswerten verursacht. Die Zahl der lokalen Banken dient uns dabei als Stellvertreter für die Kreditverfügbarkeit. Diese Fragestellung betrachten wir für die USA primär um die Zeit des Ersten Weltkrieges, die für die Landwirtschaft mit abrupten Veränderungen einherging. Neben dem unmittelbaren Einfluss analysieren wir auch die langfristigen Folgen für die Flächenpreise. Im Folgenden fassen wir das Vorgehen und die zentralen Ergebnisse der einzelnen Kapitel noch einmal zusammen.
+
+In Kapitel 1 betrachten wir die Entwicklung des Agrargüterpreisindexes und der Flächenpreise in den USA von 1910 bis 1930. Beide Größen wachsen bis 1920 überwiegend gemeinsam und brechen anschließend abrupt ein. Während sich der Agrargüterpreisindex danach zeitweise erholt, sinken die Flächenpreise bis zum Ende der 1920er-Jahre weiter. Auf County-Ebene zeigt sich zudem, dass die Flächenpreise dort stärker stiegen, wo der Agrargüterpreisindex zwischen 1917 und 1920 stärker zunahm. Diesen Anstieg nutzen wir in den folgenden Regressionen als Maß für den Schock auf den Ertragswert der Flächen.
+
+In Kapitel 2 greifen wir die Vermutung auf, dass neben dem Agrargüterpreisindex auch die Kreditverfügbarkeit die Flächenpreise beeinflusst. Countys mit mehr Banken, deren Zahl wir als potenziellen Stellvertreter für die Kreditverfügbarkeit sehen, weisen 1920 im Schnitt niedrigere Zinsen auf. Ob die Bankenzahl die Kreditverfügbarkeit tatsächlich abbildet, bleibt an dieser Stelle jedoch offen. Die geografische Analyse zeigt zudem deutliche regionale Unterschiede bei Zinsen und Flächenpreisen und deutet an, dass Flächen dort teurer waren, wo Kredit günstig war.
+
+In Kapitel 3 etablieren wir das erste Element der These der Autoren. Diese besagt, dass die Zahl der Banken in einem County mit den dortigen Flächenpreisen zusammenhängt. Dazu führen wir die lineare Regression ein und erweitern sie schrittweise um clusterrobuste Standardfehler sowie um Fixeffekte für die Bundesstaaten und Kontrollvariablen, die weitere Einflüsse auf die Flächenpreise berücksichtigen. Abschließend überprüfen wir das Ergebnis mit einer Instrumentalvariablenschätzung. Insgesamt können wir so einen robusten Zusammenhang zwischen der Zahl der Banken und den Flächenpreisen etablieren und gehen im Weiteren davon aus, dass dieser besteht.
+
+In Kapitel 4 untersuchen wir das zweite Element der These der Autoren. Dieses besagt, dass die Zahl der Banken für die Kreditverfügbarkeit in einem County steht. Dazu nutzen wir Hemmnisse bei der Kreditvergabe in Form geografischer Distanzen sowie der Grenzen von Bundesstaaten und Fed-Bezirken. Es zeigt sich, dass Nachbarbanken mit zunehmender Entfernung und jenseits von Bundesstaatsgrenzen deutlich schwächer oder gar nicht mehr mit den Flächenpreisen zusammenhängen. Jenseits einer Fed-Grenze verschwindet der Zusammenhang zudem nur für Banken, die einer entsprechenden Regulierung unterlagen. Im Weiteren gehen wir daher davon aus, dass die Zahl der Banken die Kreditverfügbarkeit abbildet und die Kreditverfügbarkeit die Flächenpreise beeinflusst. Die Zahl der Banken verwenden wir entsprechend als Maß für die Kreditverfügbarkeit.
+
+In Kapitel 5 untersuchen wir, wie sich Flächenpreise, Investitionen und die Verschuldung pro Acre während des Booms zwischen 1910 und 1920 entwickelten. Countys mit einer höheren Kreditverfügbarkeit im Jahr 1920 verzeichnen bei allen drei Größen einen stärkeren Anstieg. Der Anstieg des Agrargüterpreisindexes zwischen 1917 und 1920 hängt dabei umso stärker mit dem Anstieg der Flächenpreise zusammen, je höher die Kreditverfügbarkeit ausfällt. Kreditverfügbarkeit scheint den Preisboom somit verstärkt zu haben. Als besonders relevant für die weitere Entwicklung erweist sich hier die gestiegene Verschuldung in Anbetracht der sinkenden Einkommen nach dem Boom.
+
+In Kapitel 6 untersuchen wir abschließend, wie sich die Flächenpreise nach dem Boom langfristig entwickelten. Countys mit einer höheren Kreditverfügbarkeit im Jahr 1920 verzeichnen in den 1920er-Jahren einen stärkeren Rückgang der Flächenpreise, ebenso Countys mit einem stärkeren Anstieg des Agrargüterpreisindexes zwischen 1917 und 1920. In den 1950er-Jahren zeigt sich bei der Veränderung der Flächenpreise kein auf dem 5-%-Niveau signifikanter Zusammenhang mit der Kreditverfügbarkeit oder dem Agrargüterpreisindex mehr. Beim Preisniveau im Jahr 1960 hängen beide Kennzahlen jedoch weiterhin mit niedrigeren Flächenpreisen zusammen.
+
+**Die Kernergebnisse**
+
+Die Ergebnisse sprechen dafür, dass ein leichterer Zugang zu Krediten die Flächenpreise sowohl direkt erhöhte als auch den Zusammenhang zwischen dem Agrargüterpreisindex und den Flächenpreisen verstärkte. Countys mit einer höheren Kreditverfügbarkeit wiesen 1920 höhere Flächenpreise auf und verzeichneten im Boom einen stärkeren Preisanstieg. Zugleich schlug der Anstieg des Agrargüterpreisindexes umso stärker auf die Flächenpreise durch, je höher die Kreditverfügbarkeit war. Nach dem Boom kehrte sich der Zusammenhang zwischen Kreditverfügbarkeit und Flächenpreisen um. Countys mit einer höheren Kreditverfügbarkeit verzeichneten in den 1920er-Jahren einen stärkeren Rückgang der Flächenpreise und wiesen auch 1960 noch niedrigere Preise auf. Gleiches gilt für Countys, deren Agrargüterpreisindex zwischen 1917 und 1920 stärker gestiegen war.
+
+Die Ergebnisse fügen sich weitgehend in die bestehende empirische Literatur ein. So untersuchen Favara & Imbs (2015) ebenfalls den Einfluss des Kreditangebots auf die Preise von Vermögenswerten anhand des Immobilienmarktes und weisen nach, dass eine Ausweitung des Kreditangebots die Immobilienpreise kausal erhöht. Jordà et al. (2015) nutzen Daten über einen Zeitraum von rund 140 Jahren für 14 Volkswirtschaften und stellen fest, dass niedrigere Zinsen zu mehr Hypothekenkrediten führen, was steigende Immobilienpreise zur Folge hat. Kaplan et al. (2020) bestreiten zwar nicht die allgemeine Relevanz von Kreditkonditionen, speziell für den von ihnen untersuchten Anstieg der Immobilienpreise in den 2000er-Jahren sehen sie diese jedoch explizit nicht als Treiber der Preise.
+
+**Übertragbarkeit auf heutige Kreditmärkte**
+
+Eine Wiederholung desselben Studiendesigns erscheint unter heutigen Bedingungen allerdings fraglich. Es setzt voraus, dass Kreditnehmer vor allem auf Banken in ihrer Nähe angewiesen sind, der heutige Kreditmarkt ist jedoch womöglich nicht mehr ausreichend regional geprägt. So stellen Aldasoro & Doerr (2025) fest, dass die durchschnittliche räumliche Entfernung zwischen privaten Kreditfonds, die Unternehmen direkt finanzieren, und ihren Kreditnehmern in den vergangenen 25 Jahren gestiegen ist und sich die Fonds langfristig immer weniger auf bestimmte Branchen oder Regionen spezialisieren. Wie Nguyen (2019) zeigt, prägt räumliche Nähe die Kreditvergabe trotz des technologischen Wandels im Bankwesen weiterhin. Schließt beispielsweise eine Filiale, erhalten kleine Unternehmen in der unmittelbaren Umgebung über Jahre hinweg weniger Kredite.
+
+Zukünftige Untersuchungen müssen die Kreditverfügbarkeit daher gegebenenfalls auf andere Weise identifizieren. Denkbar ist hier beispielsweise die Beschränkung auf einen Teil des Kreditmarktes, der noch ausreichend regional geprägt ist und entsprechende regulatorische Gegebenheiten bietet, oder gar die Verlegung der empirischen Untersuchung in einen anderen Wirtschaftsbereich, der den notwendigen Anforderungen entspricht.
+
+Auch die Dynamik aus steigender Verschuldung und den damit einhergehenden Bankeninsolvenzen ist womöglich nur eingeschränkt auf die heutige Zeit übertragbar. Acharya et al. (2018) zeigen, dass US-Banken, die den Stresstests unterliegen, bei der Kreditvergabe weniger Risiken eingehen und vor allem riskanteren Kreditnehmern weniger Kredite gewähren. Gemessen an ihren Kapitalquoten werden diese Banken zugleich sicherer.
+
+## Exercise 8 -- Literaturverzeichnis
+
+### Wissenschaftliche Artikel, Bücher und Berichte
+Acharya, V. V., Berger, A. N., & Roman, R. A. (2018). Lending implications of U.S. bank stress tests: Costs or benefits? Journal of Financial Intermediation, 34, 58–90. https://doi.org/10.1016/j.jfi.2018.01.004
+
+Aldasoro, I., & Doerr, S. (2025). Collateralized lending in private credit (BIS Working Papers Nr. 1267). Bank for International Settlements. https://www.bis.org/publ/work1267.pdf
+
+Alston, L. J., Grove, W. A., & Wheelock, D. C. (1994). Why Do Banks Fail? Evidence from the 1920s. Explorations in Economic History, 31(4), 409–431. https://doi.org/10.1006/exeh.1994.1017
+
+Barsky, R., & Bogusz, T. (2014). Interest rates and asset prices: A primer. Economic Perspectives, 38(4), 139–148.
+
+Board of Governors of the Federal Reserve System. (1937). Bank suspensions, 1921–1936. Federal Reserve Bulletin, 23(9), 866–910.
+
+Bremer, C. D. (1935). American bank failures. Columbia University Press.
+
+Favara, G., & Imbs, J. (2015). Credit Supply and the Price of Housing. American Economic Review, 105(3), 958–992. https://doi.org/10.1257/aer.20121416
+
+Johnson, H. T. (1974). Postwar optimism and the rural financial crisis of the 1920’s. Explorations in Economic History, 11(2), 173–192. https://doi.org/10.1016/0014-4983(73)90005-3
+
+Jordà, Ò., Schularick, M., & Taylor, A. M. (2015). Betting the house. Journal of International Economics, 96, S2–S18. https://doi.org/10.1016/j.jinteco.2014.12.011
+
+Kaplan, G., Mitman, K., & Violante, G. L. (2020). The Housing Boom and Bust: Model Meets Evidence. Journal of Political Economy, 128(9), 3285–3345. https://doi.org/10.1086/708816
+
+Kwak, S. K., & Kim, J. H. (2017). Statistical data preparation: Management of missing values and outliers. Korean Journal of Anesthesiology, 70(4), 407–411. https://doi.org/10.4097/kjae.2017.70.4.407
+
+Ling, D. C., Naranjo, A., & Scheick, B. (2016). Credit Availability and Asset Pricing Dynamics in Illiquid Markets: Evidence from Commercial Real Estate Markets. Journal of Money, Credit and Banking, 48(7), 1321–1362. https://doi.org/10.1111/jmcb.12335
+
+Miller, J. R., & Genc, I. (2002). A regional analysis of federal reserve districts. The Annals of Regional Science, 36(1), 123–138. https://doi.org/10.1007/s001680100069
+
+Nguyen, H.-L. Q. (2019). Are Credit Markets Still Local? Evidence from Bank Branch Closings. American Economic Journal: Applied Economics, 11(1), 1–32. https://doi.org/10.1257/app.20170543
+
+Rajan, R., & Ramcharan, R. (2012). The Anatomy of a Credit Crisis: The Boom and Bust in Farm Land Prices in the United States in the 1920s (NBER Working Paper Nr. 18027). National Bureau of Economic Research. https://doi.org/10.3386/w18027
+
+Rajan, R., & Ramcharan, R. (2015). The Anatomy of a Credit Crisis: The Boom and Bust in Farm Land Prices in the United States in the 1920s. American Economic Review, 105(4), 1439–1477. https://doi.org/10.1257/aer.20120525
+
+Rajan, R., & Ramcharan, R. (2019). Replication data for: The Anatomy of a Credit Crisis: The Boom and Bust in Farm Land Prices in the United States in the 1920s (Version V1) [Datensatz]. ICPSR - Interuniversity Consortium for Political and Social Research. https://doi.org/10.3886/E112876V1
+
+Rottmann, H., & Auer, B. R. (2010). Ein Überblick über die lineare Regression. WiSt - Wirtschaftswissenschaftliches Studium, 39(11), 548–554. https://doi.org/10.15358/0340-1650-2010-11-548
+
+Stein, J. C. (1995). Prices and Trading Volume in the Housing Market: A Model with Down-Payment Effects. The Quarterly Journal of Economics, 110(2), 379–406. https://doi.org/10.2307/2118444
+
+Stock, J. H., & Watson, M. W. (2020). Introduction to econometrics (4. Aufl., Global Edition). Pearson.
+
+U.S. Department of Agriculture. (1931). Yearbook of agriculture 1931. U.S. Government Printing Office. https://archive.org/details/yoa1931
+
+Venables, W. N., Smith, D. M., & R Core Team. (2026). An introduction to R. Notes on R: A programming environment for data analysis and graphics, version 4.6.2. https://cran.r-project.org/doc/manuals/r-release/R-intro.pdf
+
+von Auer, L. (2023). Ökonometrie: Eine Einführung (8. Aufl.). Springer Fachmedien Wiesbaden. https://doi.org/10.1007/978-3-658-42700-9
+
+White, E. N. (1982). The Political Economy of Banking Regulation, 1864–1933. The Journal of Economic History, 42(1), 33–40. https://doi.org/10.1017/S002205070002684X
+
+Wilcox, R. R. (2003). Applying contemporary statistical techniques. Academic Press.
+
+Wooldridge, J. M. (2013). Introductory econometrics: A modern approach (5. Aufl.). South-Western Cengage Learning.
+
+
+
+### R und R-Pakete 
+
+Arel-Bundock, V. (2026). modelsummary: Summary tables and plots for statistical models and data: Beautiful, customizable, and publication-ready (Version 2.6.0) [Software]. https://CRAN.R-project.org/package=modelsummary
+
+Berge, L. (2026). fixest: Fast fixed-effects estimations (Version 0.14.1) [Software]. https://CRAN.R-project.org/package=fixest
+
+Iannone, R., Cheng, J., Schloerke, B., Haughton, S., Hughes, E., Lauer, A., François, R., Seo, J., Brevoort, K., & Roy, O. (2026). gt: Easily create presentation-ready display tables (Version 1.3.0) [Software]. https://CRAN.R-project.org/package=gt
+
+Kranz, S. (2020). RTutor: Interactive R problem sets with automatic testing of solutions and automatic hints (Version 2020.11.25) [Software]. https://github.com/skranz/RTutor
+
+Müller, K., & Wickham, H. (2026). tibble: Simple data frames (Version 3.3.1) [Software]. https://CRAN.R-project.org/package=tibble
+
+Pebesma, E. (2026). sf: Simple features for R (Version 1.1.1) [Software]. https://CRAN.R-project.org/package=sf
+
+R Core Team. (2026). R: A language and environment for statistical computing (Version 4.6.0) [Software]. R Foundation for Statistical Computing. https://www.R-project.org/
+
+Walker, K. (2025). tigris: Load census TIGER/Line shapefiles (Version 2.2.1) [Software]. https://CRAN.R-project.org/package=tigris
+
+Wickham, H. (2023). tidyverse: Easily install and load the „tidyverse“ (Version 2.0.0) [Software]. https://CRAN.R-project.org/package=tidyverse
+
+Wickham, H., Chang, W., Henry, L., Pedersen, T. L., Takahashi, K., Wilke, C., Woo, K., Yutani, H., Dunnington, D., & van den Brand, T. (2026). ggplot2: Create elegant data visualisations using the grammar of graphics (Version 4.0.3) [Software]. https://CRAN.R-project.org/package=ggplot2
+
+Wickham, H., François, R., Henry, L., Müller, K., & Vaughan, D. (2026). dplyr: A grammar of data manipulation (Version 1.2.1) [Software]. https://CRAN.R-project.org/package=dplyr
+
